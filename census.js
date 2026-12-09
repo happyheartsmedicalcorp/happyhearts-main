@@ -313,8 +313,16 @@
   }
 
   /* Senior / PWD can have their own fees (Price list "Sr" columns); blank means same as regular. */
+  /* Free / c/o: fees are 0 (reader, RMT, PF, patho, referral). Send-out cost stays: type 0 if there is none. */
+  var FREE_KEYS = ['readersFee', 'rmtFee', 'doctorPF', 'pathoFee', 'referralFee'];
   function applyFees(l) {
     var sr = E.discountType === 'Senior' || E.discountType === 'PWD', f = l.fees;
+    if (E.discountType === 'Complimentary') {
+      if (!l.freeKeep) { l.freeKeep = {}; FREE_KEYS.forEach(function (k) { l.freeKeep[k] = l[k]; }); }
+      FREE_KEYS.forEach(function (k) { l[k] = 0; });
+      return;
+    }
+    if (l.freeKeep) { FREE_KEYS.forEach(function (k) { l[k] = l.freeKeep[k]; }); delete l.freeKeep; }
     if (!f) return;
     l.readersFee = sr && f.srReadersFee != null ? f.srReadersFee : f.readersFee;
     l.rmtFee = sr && f.srRmtFee != null ? f.srRmtFee : f.rmtFee;
@@ -334,7 +342,7 @@
     if ((d === 'Senior' || d === 'PWD') && !l.noSenior && !l.grouped) return l.senior;
     return l.price;
   }
-  function pctPF(l) { if (num(l.hhPct) > 0) l.doctorPF = r2(num(l.charged) - num(l.charged) * num(l.hhPct) / 100); }
+  function pctPF(l) { if (E.discountType === 'Complimentary') { l.doctorPF = 0; return; } if (num(l.hhPct) > 0) l.doctorPF = r2(num(l.charged) - num(l.charged) * num(l.hhPct) / 100); }
   function reprice() {
     var g = groupMode();
     E.lines.forEach(function (l) {
