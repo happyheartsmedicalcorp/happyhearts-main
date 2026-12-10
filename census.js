@@ -1179,4 +1179,57 @@
     dash: dash,
     reset: function () { B = null; E = null; REC = null; REP = null; OI = null; EX = null; RC = {}; }
   };
+
+  /* ---------- date boxes: always MM/DD/YYYY ----------
+     A browser shows <input type="date"> in the computer's own format (dd/mm on some computers).
+     Each date box becomes a text box typed as MM/DD/YYYY plus a calendar button. The original box stays (hidden)
+     with the same id and keeps the value as YYYY-MM-DD, so the rest of the app works as before. */
+  var DPROTO = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  function isoOf(t) {
+    var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(t || '').trim()); if (!m) return '';
+    var mo = +m[1], d = +m[2], y = +m[3], dt = new Date(Date.UTC(y, mo - 1, d));
+    if (y < 1900 || mo < 1 || mo > 12 || dt.getUTCDate() !== d) return '';
+    return y + '-' + (mo < 10 ? '0' : '') + mo + '-' + (d < 10 ? '0' : '') + d;
+  }
+  function mdDate(el) {
+    if (el.dataset.md) return; el.dataset.md = '1';
+    var wrap = document.createElement('span'), tx = document.createElement('input'), cal = document.createElement('button');
+    wrap.className = 'mdwrap'; tx.type = 'text'; tx.className = el.className; tx.setAttribute('style', el.getAttribute('style') || '');
+    tx.placeholder = 'MM/DD/YYYY'; tx.inputMode = 'numeric'; tx.maxLength = 10; tx.autocomplete = 'off'; tx.disabled = el.disabled;
+    if (el.id) { tx.id = el.id + '__md'; var lb = document.querySelector('label[for="' + el.id + '"]'); if (lb) lb.htmlFor = tx.id; }
+    cal.type = 'button'; cal.className = 'mdcal'; cal.tabIndex = -1; cal.setAttribute('aria-label', 'Open calendar');
+    cal.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
+    el.parentNode.insertBefore(wrap, el); wrap.appendChild(tx); wrap.appendChild(cal); wrap.appendChild(el);
+    el.classList.add('mdhid'); el.tabIndex = -1; el.setAttribute('aria-hidden', 'true');
+    var show = function () { tx.value = nd(DPROTO.get.call(el)); tx.classList.remove('mdbad'); };
+    Object.defineProperty(el, 'value', { configurable: true, get: function () { return DPROTO.get.call(el); }, set: function (v) { DPROTO.set.call(el, v); show(); } });
+    el.focus = function () { tx.focus(); };
+    var fire = function () { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+    tx.addEventListener('input', function () {
+      var g = tx.value.replace(/\D/g, '').slice(0, 8), o = g.slice(0, 2);
+      if (g.length > 2) o += '/' + g.slice(2, 4); if (g.length > 4) o += '/' + g.slice(4);
+      if (tx.value !== o) tx.value = o;
+      var iso = isoOf(o);
+      if (iso && iso !== DPROTO.get.call(el)) { DPROTO.set.call(el, iso); fire(); }
+      else if (!o && DPROTO.get.call(el)) { DPROTO.set.call(el, ''); fire(); }
+      tx.classList.toggle('mdbad', o.length === 10 && !iso);
+    });
+    tx.addEventListener('blur', function () { if (tx.value && !isoOf(tx.value)) tx.classList.add('mdbad'); else show(); });
+    tx.addEventListener('keydown', function (e) { if (e.key === 'Enter') el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    el.addEventListener('change', show);
+    cal.addEventListener('click', function () { try { el.showPicker(); } catch (x) { tx.focus(); } });
+    new MutationObserver(function () { tx.disabled = el.disabled; }).observe(el, { attributes: true, attributeFilter: ['disabled'] });
+    show();
+  }
+  function mdAll(root) { $$('input[type="date"]', root || document).forEach(mdDate); }
+  (function () {
+    var st = document.createElement('style');
+    st.textContent = '.mdwrap{position:relative;display:flex;align-items:center;width:100%}.mdwrap>input[type=text]{flex:1;min-width:0;width:100%;padding-right:34px}' +
+      '.mdcal{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;color:#6b6670;padding:6px;cursor:pointer;line-height:0}.mdcal:hover{color:#7b1e30}' +
+      '.mdhid{position:absolute!important;right:0;bottom:0;width:1px!important;height:1px!important;opacity:0;pointer-events:none;border:0!important;padding:0!important}' +
+      '.mdbad{border-color:#c62828!important;background:#fff5f5!important}';
+    (document.head || document.documentElement).appendChild(st);
+    var go = function () { mdAll(); new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType !== 1) return; if (n.matches && n.matches('input[type="date"]')) mdDate(n); else if (n.querySelectorAll) mdAll(n); }); }); }).observe(document.body, { childList: true, subtree: true }); };
+    if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+  })();
 })();
