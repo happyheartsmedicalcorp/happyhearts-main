@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HappyHearts">
 <script src="config.js"></script>
-<script src="census.js?v=20261209-2"></script><!-- change the v= number after each update so browsers load the new file -->
+<script src="census.js?v=20261210-12"></script><!-- change the v= number after each update so browsers load the new file -->
 <meta name="theme-color" content="#0b57c2">
 <style>
 :root{color-scheme:light;--bg:#f2f6fc;--card:#fff;--ink:#0d1626;--mute:#556075;--line:#dbe4f1;--pri:#0b57c2;--pri-ink:#fff;--acc:#0d1626;--ok:#17784e;--warn:#a35a00;--bad:#c8102e;--soft:#e5eefb}
@@ -106,6 +106,13 @@ th{color:var(--mute);font-size:13px}td.n,th.n{text-align:right;font-variant-nume
 }
 @media(max-width:520px){.chart{gap:3px;height:200px}.col b{font-size:10px}.mlab{gap:3px;font-size:11px}}
 [hidden]{display:none!important}
+.sumtop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 12px}.sumtop h1{margin:0;font-size:24px}
+.sseg{display:inline-grid;grid-auto-flow:column;background:#e8eef8;border-radius:12px;padding:4px;gap:4px}.sseg button{border:0;background:transparent;border-radius:9px;padding:8px 16px;font:inherit;font-weight:700;color:var(--mute);cursor:pointer;min-height:40px}.sseg button.on{background:#fff;color:var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.kp3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}.kp{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column}.kp>span{font-size:14px;color:var(--mute)}.kp>b{font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums}.kp small{font-size:13px;color:var(--mute)}.kp .lt{font-size:15px;color:#b3261e;font-weight:700}
+.kp.net{border:2px solid #1f7a3f;background:#f2fbf5}.kp.net>span{color:#0f4f26;font-weight:700}.kp.net>b{color:#1f7a3f}
+details.more details.more{margin-top:6px;border-top:1px solid var(--line)}details.more>summary{cursor:pointer;font-weight:700;padding:10px 0;list-style:none;display:flex;justify-content:space-between;gap:8px}details.more>summary span{font-weight:400;color:var(--mute);font-size:14px;flex:1}details.more>summary::after{content:'Show ▾';color:var(--pri);font-size:14px}details.more[open]>summary::after{content:'Hide ▴'}details.card.more{padding-top:6px;padding-bottom:6px}
+.att .pill{font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;white-space:nowrap}.att .ok{background:#e7f6ec;color:#17784e}.att .late{background:#fde8ea;color:#b3261e}.att .off{background:#eef1f5;color:#556075}
+@media(max-width:700px){.kp3{grid-template-columns:1fr 1fr}.kp3 .net{grid-column:1/-1;order:-1}.kp>b{font-size:26px}}
 </style>
 </head>
 <body>
@@ -178,21 +185,11 @@ th{color:var(--mute);font-size:13px}td.n,th.n{text-align:right;font-variant-nume
   </section>
 
   <section id="v-dash" hidden>
-    <div class="card">
-      <h2 id="dTitle">Attendance summary of staff</h2>
-      <div class="row"><div><label for="sel">Date</label><input type="date" id="sel"></div><button class="btn ghost" id="bRefresh">Refresh</button></div>
-      <div class="stats" style="margin:14px 0">
-      <div class="stat"><b id="sPres">0</b><span id="sPresL">present</span></div>
-      <div class="stat"><b id="sLate">0</b><span>late</span></div>
-      <div class="stat"><b id="sPt">0</b><span>patients</span></div>
-      </div>
-      <div class="row" style="margin-bottom:10px"><button class="btn ghost" id="bExcuse">Don’t count late for this day</button><span class="msg" id="exmsg"></span></div>
-      <div id="dTable"></div>
-      <p class="hint">Late, OT and UT use each person’s own hours (shown under their name). OT = overtime (Time Out after their end time). UT = undertime (Time Out before their end time). Times are saved the moment the button is tapped. Compare with the reception CCTV if needed. Add staff, PINs and roles in the “Staff” sheet.</p>
-      <hr style="border:0;border-top:1px solid var(--line);margin:22px 0 16px">
-      <div class="row" style="justify-content:space-between;align-items:end"><h3 style="margin:0;flex:2 1 220px;font-size:17px">Monthly summary</h3><div style="flex:0 1 200px"><label for="msum">Month</label><input type="month" id="msum"></div></div>
-      <div id="msTable" style="margin-top:12px"><p class="hint">Loading…</p></div>
-      <p class="hint">Days = days with a Time In. Hours count only days with both Time In and Time Out. Radtech is on call, so no late, OT or UT.</p>
+    <div class="sumtop"><h1>Summary</h1><div class="sseg" role="group" aria-label="Period"><button type="button" data-dp="day" class="on">Today</button><button type="button" data-dp="week">Week</button><button type="button" data-dp="month">Month</button></div></div>
+    <div class="kp3">
+      <div class="kp"><span>Total patients</span><b id="kPt">–</b><small id="kPtS"></small></div>
+      <div class="kp"><span>Staff present today</span><b id="sPres">0</b><small><span id="sPresL">of 0 staff</span> · <span id="sAbs">0</span> absent · <span id="sLate">0</span> late</small><i id="sPt" hidden></i><i id="sLateW" hidden></i></div>
+      <div class="kp net"><span>Net income · HappyHearts</span><b id="kNet">–</b><small id="kNetS">after expenses</small></div>
     </div>
     <div class="card">
       <div class="row" style="justify-content:space-between">
@@ -201,9 +198,18 @@ th{color:var(--mute);font-size:13px}td.n,th.n{text-align:right;font-variant-nume
       </div>
       <div class="seg" role="group" aria-label="Chart view"><button type="button" id="bDay" aria-pressed="true">By day</button><button type="button" id="bWeek" aria-pressed="false">By week</button><button type="button" id="bMon" aria-pressed="false">By month</button></div>
       <div class="chart" id="ychart"></div><div class="mlab" id="ylab"></div>
-      <p class="hint">Days and weeks end at the date picked above; weeks run Monday to Sunday. Counts each patient once per day from New patient entries (late entries are counted on their visit date).</p>
     </div>
-    <div id="czDash"></div>
+    <details class="card more" id="attBox"><summary>Attendance <span>(time in / out, late, monthly)</span></summary>
+      <div class="row" style="justify-content:space-between;align-items:end;margin-top:6px"><h2 id="dTitle" style="margin:0;flex:2 1 220px;font-size:16px">Attendance</h2><div style="flex:0 1 190px"><label for="sel">Date</label><input type="date" id="sel"></div><button class="btn ghost" id="bRefresh" style="flex:0 0 auto;width:auto">↻</button></div>
+      <div id="dTable" style="margin-top:10px"></div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost" id="bExcuse" style="width:auto;min-height:36px;padding:6px 12px;font-size:14px">Don’t count late for this day</button><span class="msg" id="exmsg"></span></div>
+      <details class="more"><summary>Monthly attendance <span>(days, late, OT, UT, hours)</span></summary>
+        <div style="max-width:200px;margin-top:10px"><label for="msum">Month</label><input type="month" id="msum"></div>
+        <div id="msTable" style="margin-top:12px"><p class="hint">Loading…</p></div>
+        <p class="hint">Days = days with a Time In. Hours count only days with both Time In and Time Out. Late, OT and UT use each person’s own hours. Radtech is on call, so no late, OT or UT.</p>
+      </details>
+    </details>
+    <details class="card more"><summary>Income details <span>(collections, misc, expenses, ultrasound / X-ray)</span></summary><div id="czDash" style="margin-top:10px"></div></details>
   </section>
   <section id="v-entry" hidden></section>
   <section id="v-rec" hidden></section>
@@ -307,8 +313,9 @@ const allowed=v=>ST&&((v==='att'&&ST.user.role!=='admin')||false/* +1 counter re
   false)));   /* Medtech, RMT, Employee: Time In only */
 const homeView=()=>ST&&ST.user.role==='admin'?'dash':'att';
 function show(v){
+  if(v==='rec'&&allowed('cen'))v='cen';   /* Patient list is inside Census */
   if(!allowed(v))v=homeView();view=v;
-  for(const b of document.querySelectorAll('#tabs button')){b.hidden=!allowed(b.dataset.v);b.setAttribute('aria-current',String(b.dataset.v===v))}
+  for(const b of document.querySelectorAll('#tabs button')){b.hidden=!allowed(b.dataset.v)||(b.dataset.v==='rec'&&allowed('cen'));b.setAttribute('aria-current',String(b.dataset.v===v))}
   $('#tabs').hidden=[...document.querySelectorAll('#tabs button')].filter(b=>!b.hidden).length<2;
   for(const s of ['login','att','pt','dash','set',...CZV])$('#v-'+s).hidden=s!==v;
   if(v==='set'){const adm=ST.user.role==='admin';$('#setHours').hidden=!adm;$('#setClinic').hidden=!adm;if(adm)loadDash();if(window.CZ)CZ.show('setpl')}  /* secretary: price list only */
@@ -406,10 +413,10 @@ function renderDash(D){
     const pres=list.filter(x=>x.in).length,late=D.excused?0:list.filter(x=>!x.oncall&&lateMin(x.in,x.start||D.start)>0).length;
     $('#bExcuse').textContent=D.excused?'Count late again for this day':'Don’t count late for this day';$('#exmsg').textContent=D.excused?'Late is not counted for this day.':'';
     $('#sPres').textContent=pres;$('#sPresL').textContent='timed in';$('#sLate').textContent=late;$('#sPt').textContent=D.patients;
-    $('#dTitle').textContent='Attendance summary of staff · '+fdate(D.date);
-    $('#dTable').innerHTML=list.length?`<table class="stack"><thead><tr><th>Name</th><th>Status</th><th class="n">Time in</th><th class="n">Time out</th><th>OT / UT</th><th class="n">Rendered hrs</th></tr></thead><tbody>${list.map(r=>{const lm=(D.excused||r.oncall)?0:lateMin(r.in,r.start||D.start);
-      const st=!r.in?'<span class="hint">—</span>':r.oncall?'<span class="tag ok">On call</span>':D.excused&&lateMin(r.in,r.start||D.start)>0?'<span class="tag ok">Present (late excused)</span>':lm>0?`<span class="tag warn">Late ${lm>=60?Math.floor(lm/60)+'h '+(lm%60)+'m':lm+'m'}</span>`:'<span class="tag ok">On time</span>';
-      return `<tr><td data-l="Name"><b>${esc(r.name)}</b> <span class="hint">${esc(r.role)} · ${r.oncall?'On call':esc(tm12(r.start))+'–'+esc(tm12(r.end))}</span></td><td data-l="Status">${st}</td><td class="n" data-l="Time in">${esc(tm(r.in))}</td><td class="n" data-l="Time out">${esc(tm(r.out))}</td><td data-l="OT / UT">${r.oncall?'':otut(r.out,r.end||D.end)}</td><td class="n" data-l="Rendered hrs"><b>${r.rendered!=null?r.rendered.toFixed(1):hrs(r.in,r.out)}</b></td></tr>`}).join('')}</tbody></table>`:'<p class="hint">No staff yet. Add them in the “Staff” sheet.</p>';
+    $('#dTitle').textContent=D.date===ST.today?'Attendance today':'Attendance · '+fdate(D.date);$('#sPresL').textContent='of '+list.length+' staff';$('#sAbs').textContent=list.filter(x=>!x.in&&!x.oncall).length;
+    $('#dTable').innerHTML=list.length?`<table class="stack att"><thead><tr><th>Staff</th><th class="n">In</th><th class="n">Out</th><th></th></tr></thead><tbody>${list.map(r=>{const lm=(D.excused||r.oncall)?0:lateMin(r.in,r.start||D.start);
+      const st=!r.in?'<span class="pill off">Not in</span>':r.oncall?'<span class="pill ok">On call</span>':lm>0?`<span class="pill late">Late ${lm>=60?Math.floor(lm/60)+'h '+(lm%60)+'m':lm+' min'}</span>`:'<span class="pill ok">On time</span>';
+      return `<tr><td data-l="Staff"><b>${esc(r.name)}</b> <span class="hint">${esc(r.role)}</span></td><td class="n" data-l="In">${esc(tm(r.in))}</td><td class="n" data-l="Out">${esc(tm(r.out))}</td><td data-l="">${st}</td></tr>`}).join('')}</tbody></table>`:'<p class="hint">No staff yet. Add them in the “Staff” sheet.</p>';
     LASTD=D;renderChart();
   }
 }
@@ -427,8 +434,9 @@ function renderChart(){
     const d=D.days||[],sum=d.reduce((a,x)=>a+x.total,0),open=d.filter(x=>x.total>0).length;
     const lab=s=>s.slice(5,7)+'/'+s.slice(8,10);
     $('#chTitle').textContent=d.length?`Patients per day · ${lab(d[0].date)} – ${lab(d[d.length-1].date)}`:'Patients per day';
-    $('#yTot').textContent=sum.toLocaleString('en-PH');
-    $('#yTotL').textContent=`total patients in the last ${d.length} days · about ${Math.round(sum/(open||1))} a day on days with patients`;
+    const td=d.length?d[d.length-1]:{total:0,date:''};
+    $('#yTot').textContent=td.total.toLocaleString('en-PH');
+    $('#yTotL').textContent=`patients on ${td.date?fdate(td.date):'this day'} · ${sum.toLocaleString('en-PH')} in the last ${d.length} days · about ${Math.round(sum/(open||1))} a day on days with patients`;
     bars(d.map(x=>x.total),d.map(x=>String(Number(x.date.slice(8,10)))),d.map(()=>true));
   }else if(chartMode==='week'){
     const w=D.weeks||[],sum=w.reduce((a,x)=>a+x.total,0),cur=w.length?w[w.length-1].total:0;
