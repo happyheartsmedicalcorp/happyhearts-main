@@ -1163,7 +1163,6 @@
   function dashRange() {
     var d = DASHD, t = d.today, ws = incWeek(t);
     if (DASHP === 'week') return { from: ws, to: t, end: addD(ws, 6) };
-    if (DASHP === 'last') return { from: addD(ws, -7), to: addD(ws, -1) };
     if (DASHP === 'custom') { if (!DASHF) { DASHF = ws; DASHT = t; } return { from: DASHF, to: DASHT }; }
     return null;
   }
@@ -1181,7 +1180,7 @@
     var sub = R ? nd(R.from) + ' – ' + nd(R.to) : { day: nd(d.today), month: nd(d.monthFrom) + ' – ' + nd(d.monthTo) }[DASHP];
     var set = function (id, h) { var x = document.getElementById(id); if (x) x.innerHTML = h; };
     set('kPt', String(pts)); set('kPtS', esc(sub)); set('kNet', ready || !R ? peso(X.NetIncome) : '…');
-    set('kNetS', 'after expenses · ' + esc({ day: 'today', week: 'this week', last: 'last week', month: 'this month', custom: 'these dates' }[DASHP]));
+    set('kNetS', 'after expenses · ' + esc({ day: 'today', week: 'this week', month: 'this month', custom: 'these dates' }[DASHP]));
     $$('#v-dash [data-dp]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-dp') === DASHP); b.onclick = function () { DASHP = b.getAttribute('data-dp'); drawDash(); }; });
     var cb = document.getElementById('dpCustom');
     if (cb) {
@@ -1195,9 +1194,9 @@
     }
     var wb = document.getElementById('dpWeek');
     if (wb) {
-      wb.hidden = !(DASHP === 'week' || DASHP === 'last');
+      wb.hidden = DASHP !== 'week';
       if (!wb.hidden) {
-        wb.innerHTML = 'Week starts on <select id="dpWd" style="width:auto;min-height:32px;padding:2px 6px;font-size:14px">' + WDAYS.map(function (w) { return '<option' + (w === WEEKDAY ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select> (collection day) and ends ' + WDAYS[(WDAYS.indexOf(WEEKDAY) + 6) % 7] + (DASHP === 'week' && R ? ' ' + nd(R.end) : '') + '.';
+        wb.innerHTML = 'Week starts on <select id="dpWd" style="width:auto;min-height:32px;padding:2px 6px;font-size:14px">' + WDAYS.map(function (w) { return '<option' + (w === WEEKDAY ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select> (collection day) and ends ' + WDAYS[(WDAYS.indexOf(WEEKDAY) + 6) % 7] + (R ? ' ' + nd(R.end) : '') + '.';
         document.getElementById('dpWd').onchange = function () {
           var v = this.value; this.disabled = true;
           window.HHC.run('payroll', window.HHC.pin(), 'weekDay', { set: v }).then(function (w) { WEEKDAY = w; DASHR = {}; drawDash(); toast('Income week now starts on ' + w); }).catch(function (e) { fail(e); drawDash(); });
