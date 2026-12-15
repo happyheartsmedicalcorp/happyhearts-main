@@ -10,8 +10,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HappyHearts">
 <script src="config.js"></script>
-<script src="census.js?v=20261215-1"></script>
-<script src="payroll.js?v=20261215-1"></script><!-- change the v= number after each update so browsers load the new file -->
+<script src="census.js?v=20261215-2"></script>
+<script src="payroll.js?v=20261215-2"></script><!-- change the v= number after each update so browsers load the new file -->
 <meta name="theme-color" content="#0b57c2">
 <style>
 :root{color-scheme:light;--bg:#f2f6fc;--card:#fff;--ink:#0d1626;--mute:#556075;--line:#dbe4f1;--pri:#0b57c2;--pri-ink:#fff;--acc:#0d1626;--ok:#17784e;--warn:#a35a00;--bad:#c8102e;--soft:#e5eefb}
@@ -186,7 +186,7 @@ details.more details.more{margin-top:6px;border-top:1px solid var(--line)}detail
   </section>
 
   <section id="v-dash" hidden>
-    <div class="sumtop"><h1>Summary</h1><div class="sseg" role="group" aria-label="Period"><button type="button" data-dp="day" class="on">Today</button><button type="button" data-dp="week">Week</button><button type="button" data-dp="last">Last week</button><button type="button" data-dp="month">Month</button><button type="button" data-dp="custom">Custom</button></div></div>
+    <div class="sumtop"><h1>Summary</h1><div class="sseg" role="group" aria-label="Period"><button type="button" data-dp="day" class="on">Today</button><button type="button" data-dp="week">Week</button><button type="button" data-dp="month">Month</button><button type="button" data-dp="custom">Custom</button></div></div>
     <div id="dpCustom" class="sumtop" hidden style="justify-content:flex-end;margin-top:-4px"><div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><div style="width:170px"><label for="dpF">From</label><input type="date" id="dpF"></div><div style="width:170px"><label for="dpT">To</label><input type="date" id="dpT"></div></div></div>
     <div id="dpWeek" class="hint" hidden style="text-align:right;margin:-6px 0 10px"></div>
     <div class="kp3">
