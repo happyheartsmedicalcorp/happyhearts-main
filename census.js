@@ -74,6 +74,7 @@
   function listCall(r) { var k = JSON.stringify({ from: r.from, to: r.to, q: r.q || '' }); return call('listVisits', r).then(function (l) { RC[k] = l; return l; }); }
   function boot() { return B ? Promise.resolve(B) : call('bootstrap').then(function (b) { B = b;
     setTimeout(function () { listCall({ from: b.today, to: b.today, q: '' }).catch(function () {}); }, 300);   /* today's list ready before Records is opened */
+    setTimeout(function () { loadDir().catch(function () {}); }, 900);   /* patient names for instant suggestions */
     return b; }); }
 
   /* ---------- styles (scoped to .cz) ---------- */
@@ -99,6 +100,8 @@
     '.cz .nosrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.cz .nosrow .nomain{flex:2 1 220px}.cz .nosrow .nosmall{flex:1 1 130px;max-width:190px}',
     '.cz .nosrow .nomain input{font-size:20px;font-weight:800;color:var(--ink,#111)}.cz .nosrow .nosmall label{font-size:11px}.cz .nosrow .nosmall input{font-size:13px;min-height:34px;padding:4px 8px}.cz .nosrow .nosmall .btn{min-height:34px;padding:4px 8px;font-size:12px}',
     '.cz .nossub{font-size:11px;color:var(--mute);font-weight:400;margin-top:2px}',
+    '.cz .ri.sugmsg{cursor:default;color:var(--mute)}.cz .ri.sugmsg:hover{background:none}.cz .ri.sugmsg b{color:#111}',
+    '.cz .spin{display:inline-block;width:12px;height:12px;border:2px solid #cbd5e1;border-top-color:#1d4ed8;border-radius:50%;animation:czsp .7s linear infinite;vertical-align:-2px}@keyframes czsp{to{transform:rotate(360deg)}}',
     '.cz .labno{display:flex;gap:6px}.cz .labno input[readonly]{background:#f6f8fb;color:var(--mute)}.cz .labno .btn{min-height:44px;padding:6px 12px;flex:none}',
     '.cz .tot2{background:var(--soft);border:1px solid var(--line)}.cz .tot2 .big{font-size:26px;font-weight:700;color:var(--pri);font-variant-numeric:tabular-nums;margin:2px 0 8px}',
     '.cz .pl input{min-height:36px;padding:6px 6px;font-size:14px;width:70px;text-align:right;background:#fff}',
@@ -371,22 +374,46 @@
   }
 
   var sugT, sugN = 0;
+  /* all patients (name, birthday, last visit…) kept on the page, so suggestions appear while typing instead of after a server search.
+     Refreshed every 5 minutes and after each save; when it finds nobody, the server is asked too before saying "no patient" */
+  var DIR = null, DIR_AT = 0, dirP = null;
+  function pkey(x) { return String(x || '').toLowerCase().replace(/[^a-z]/g, ''); }
+  function loadDir(force) {
+    if (dirP) return dirP;
+    if (!force && DIR && Date.now() - DIR_AT < 300000) return Promise.resolve(DIR);
+    dirP = call('patientDir').then(function (l) {
+      DIR = (l || []).map(function (r) { return { name: r[0], birthday: r[1], age: r[2], sex: r[3], visits: r[4], last: r[5], address: r[6], contact: r[7], k: pkey(r[0]) }; });
+      DIR_AT = Date.now(); dirP = null; return DIR;
+    }, function (e) { dirP = null; throw e; });
+    return dirP;
+  }
+  function dirFind(q) {
+    var w = String(q).split(/[\s,]+/).map(pkey).filter(Boolean); if (!w.length || !DIR) return [];
+    return DIR.filter(function (p) { return w.every(function (x) { return p.k.indexOf(x) >= 0; }); })
+      .sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : 0; }).slice(0, 8);
+  }
   function suggest() {
     var q = this.value, inp = this; clearTimeout(sugT); var n = ++sugN;
     if (q.trim().length < 2) { $('#eSug').innerHTML = ''; return; }
-    sugT = setTimeout(function () {
-      call('searchPatients', { q: q }).then(function (list) {
+    var still = function () { return n === sugN && document.activeElement === inp && inp.value === q; };
+    var ask = function (msg) {
+      var s = $('#eSug'); if (s) s.innerHTML = '<div class="res"><div class="ri sugmsg"><div><span class="spin"></span> ' + msg + '</div></div></div>';
+      sugT = setTimeout(function () { call('searchPatients', { q: q }).then(function (list) { if (still()) show(list); }).catch(function () { if (still()) show([]); }); }, 250);
+    };
+    if (DIR) { var hit = dirFind(q); if (hit.length) show(hit); else ask('Checking all patients…'); if (Date.now() - DIR_AT > 300000) loadDir().catch(function () {}); }
+    else { ask('Searching…'); loadDir().catch(function () {}); }
+    function show(list) {
         var s = $('#eSug'); if (!s) return;
-        if (n !== sugN || document.activeElement !== inp || inp.value !== q) return;   /* already left the box or typed more */
+        if (!still()) return;   /* already left the box or typed more */
         s.innerHTML = list.length ? '<div class="res">' + list.map(function (p, i) {
           return '<div class="ri" data-i="' + i + '"><div>' + (p.no ? '<b>' + esc(p.no) + '</b> · ' : '') + esc(p.name) + '<small>' + esc([p.birthday ? 'born ' + nd(p.birthday) : '', p.age, p.sex].filter(Boolean).join(' / ')) +
-            (p.visits ? ' · ' + p.visits + ' visit' + (p.visits > 1 ? 's' : '') + ' · last ' + esc(nd(p.last)) : ' · no Main visit yet') + '</small></div></div>'; }).join('') + '</div>' : '';
+            (p.visits ? ' · ' + p.visits + ' visit' + (p.visits > 1 ? 's' : '') + ' · last ' + esc(nd(p.last)) : ' · no Main visit yet') + '</small></div></div>'; }).join('') + '</div>' :
+          '<div class="res"><div class="ri sugmsg"><div><b>No patient found for “' + esc(q.trim()) + '”.</b><small>Check the spelling or type the surname only. If this is a new patient, continue typing the full name.</small></div></div></div>';
         $$('.ri', s).forEach(function (r) { r.onmousedown = function () {
           var p = list[+r.getAttribute('data-i')]; E.patient = p.name; E.age = p.age; E.sex = p.sex; E.birthday = p.birthday || ''; if (p.address) E.address = p.address; if (p.contact) E.contact = p.contact;
           E.nos.labNo = p.no ? { v: p.no, auto: false, fixed: true } : { v: '', auto: true };
           s.innerHTML = ''; viewEntry(); }; });
-      }).catch(function () {});
-    }, 250);
+    }
   }
 
   function groupsOf(t) { var seen = {}, o = []; B.prices.forEach(function (p) { if (p.type === t && p.active && p.group && !seen[p.group]) { seen[p.group] = 1; o.push(p.group); } }); return o; }
@@ -590,6 +617,7 @@
     (e.id ? askPin('Save changes to this patient', 'Changing or removing tests in a saved record needs your PIN.') : Promise.resolve({ pin: '' })).then(function (ap) {
     if (!ap) { b.disabled = false; b.textContent = 'Save entry'; return; }
     busy(call('saveVisit', { visit: v, pin: ap.pin })).then(function (r) {
+      setTimeout(function () { loadDir(true).catch(function () {}); }, 1500);   /* the new / updated patient appears in suggestions */
       if (r.needMerge) {   /* this patient already has a record today */
         b.disabled = false; b.textContent = 'Save entry';
         var nm = r.needMerge;
