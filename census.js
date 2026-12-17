@@ -608,11 +608,12 @@
   }
 
   /* ================================================================ RECORDS */
-  function nosText(v) { var t = [v.labNo, v.procNo, v.consultNo].filter(Boolean); return t.length ? ' · ' + esc(t.join(' · ')) : ''; }
+  function nosText(v) { var t = [v.labNo, v.procNo, v.consultNo].filter(Boolean); if (!v.labNo && v.pno) t.push('patient ' + v.pno); return t.length ? ' · ' + esc(t.join(' · ')) : ''; }
   /* H (patient number) is the main number; P and C (separate logbooks) are shown small */
   function nosCell(v) {
     var main = v.labNo || v.procNo || v.consultNo; if (!main) return '—';
     var rest = [v.labNo, v.procNo, v.consultNo].filter(function (x) { return x && x !== main; });
+    if (!v.labNo && v.pno) rest.push(v.pno);   /* consult-only / procedure-only line: the patient's own H number */
     return '<b>' + esc(main) + '</b>' + (rest.length ? '<div class="nossub">' + rest.map(esc).join(' · ') + '</div>' : '');
   }
   function nosTags(v) { var t = [v.labNo, v.procNo, v.consultNo].filter(Boolean); return t.map(function (x, i) { return '<span class="tg t-Lab" style="font-size:' + (i ? '10.5px;opacity:.8' : '13px') + '">' + esc(x) + '</span>'; }).join(' '); }
@@ -760,7 +761,7 @@
     var run = function () {
       var ym = REP.month, f, to, my = ++seq;
       if (REP.mode === 'today') f = to = t;
-      else if (REP.mode === 'week') { f = incWeek(t); to = t; }
+      else if (REP.mode === 'week') { var dd = new Date(t + 'T00:00:00'); dd.setDate(dd.getDate() - (dd.getDay() + 6) % 7); f = dd.getFullYear() + '-' + ('0' + (dd.getMonth() + 1)).slice(-2) + '-' + ('0' + dd.getDate()).slice(-2); to = t; }
       else if (REP.mode === 'month') { f = ym + (REP.half === 'c2' ? '-16' : '-01'); to = REP.half === 'c1' ? ym + '-15' : lastDay(ym); }
       else { f = REP.from; to = REP.to; }
       $$('#pMode button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-m') === REP.mode); });
@@ -1144,65 +1145,19 @@
 
   /* ================================================================ DASHBOARD CARD (admin) */
   /* Summary → Total income: tap Today / This week / This month. Net income of HappyHearts is highlighted. */
-  var DASHP = 'day', DASHD = null, DASHR = {}, DASHF = '', DASHT = '', WEEKDAY = 'Thursday';
-  /* Income week = collection day to the day before (default Thursday–Wednesday). Settings → "Income week starts on". */
-  var WDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  function addD(t, n) { return new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10)) + n * 864e5).toISOString().slice(0, 10); }
-  function incWeek(t) {
-    var k = WDAYS.indexOf(WEEKDAY); if (k < 0) k = 3;
-    var dow = (new Date(Date.UTC(+t.slice(0, 4), +t.slice(5, 7) - 1, +t.slice(8, 10))).getUTCDay() + 6) % 7;
-    return addD(t, -((dow - k + 7) % 7));
-  }
+  var DASHP = 'day', DASHD = null;
   function dash() {
     var el = document.getElementById('czDash'); if (!el) return;
-    DASHR = {};
-    window.HHC.run('payroll', window.HHC.pin(), 'weekDay', {}).then(function (w) { if (WDAYS.indexOf(w) >= 0 && w !== WEEKDAY) { WEEKDAY = w; DASHR = {}; drawDash(); } }).catch(function () {});
     call('dash').then(function (d) { DASHD = d; drawDash(); }).catch(function () { el.innerHTML = ''; });
   }
-  /* the dates of the chosen period: week / last week / custom are read with the census report */
-  function dashRange() {
-    var d = DASHD, t = d.today, ws = incWeek(t);
-    if (DASHP === 'week') return { from: ws, to: t, end: addD(ws, 6) };
-    if (DASHP === 'custom') { if (!DASHF) { DASHF = ws; DASHT = t; } return { from: DASHF, to: DASHT }; }
-    return null;
-  }
-  /* Summary: the three boxes (patients, net income) follow Today / Week / Last week / Month / Custom; the income details open when tapped */
+  /* Summary: the three boxes (patients, net income) follow Today / Week / Month; the income details open when tapped */
   function drawDash() {
     var d = DASHD; if (!d) return;
-    var R = dashRange(), k = R ? R.from + '|' + R.to : '', got = R ? DASHR[k] : null;
-    if (R && !got && R.from && R.to && R.from <= R.to) {
-      DASHR[k] = 'wait';
-      call('report', { from: R.from, to: R.to }).then(function (r) { DASHR[k] = { totals: r.totals || {}, patients: r.patients || 0 }; drawDash(); }).catch(function (e) { delete DASHR[k]; fail(e); });
-    }
-    var ready = got && got !== 'wait';
-    var X = R ? (ready ? got.totals : {}) : d[DASHP] || {};
-    var pts = R ? (ready ? got.patients : '…') : { day: d.dayPatients, month: d.monthPatients }[DASHP];
-    var sub = R ? nd(R.from) + ' – ' + nd(R.to) : { day: nd(d.today), month: nd(d.monthFrom) + ' – ' + nd(d.monthTo) }[DASHP];
+    var X = d[DASHP] || {}, pts = { day: d.dayPatients, week: d.weekPatients, month: d.monthPatients }[DASHP];
+    var sub = { day: nd(d.today), week: nd(d.weekFrom) + ' – ' + nd(d.today), month: nd(d.monthFrom) + ' – ' + nd(d.monthTo) }[DASHP];
     var set = function (id, h) { var x = document.getElementById(id); if (x) x.innerHTML = h; };
-    set('kPt', String(pts)); set('kPtS', esc(sub)); set('kNet', ready || !R ? peso(X.NetIncome) : '…');
-    set('kNetS', 'after expenses · ' + esc({ day: 'today', week: 'this week', month: 'this month', custom: 'these dates' }[DASHP]));
+    set('kPt', String(pts)); set('kPtS', esc(sub)); set('kNet', peso(X.NetIncome)); set('kNetS', 'after expenses · ' + esc({ day: 'today', week: 'this week', month: 'this month' }[DASHP]));
     $$('#v-dash [data-dp]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-dp') === DASHP); b.onclick = function () { DASHP = b.getAttribute('data-dp'); drawDash(); }; });
-    var cb = document.getElementById('dpCustom');
-    if (cb) {
-      cb.hidden = DASHP !== 'custom';
-      var f = document.getElementById('dpF'), t2 = document.getElementById('dpT');
-      if (DASHP === 'custom' && f && !f.dataset.on) {
-        f.dataset.on = '1'; f.value = DASHF; t2.value = DASHT;
-        f.addEventListener('change', function () { if (this.value) { DASHF = this.value; drawDash(); } });
-        t2.addEventListener('change', function () { if (this.value) { DASHT = this.value; drawDash(); } });
-      }
-    }
-    var wb = document.getElementById('dpWeek');
-    if (wb) {
-      wb.hidden = DASHP !== 'week';
-      if (!wb.hidden) {
-        wb.innerHTML = 'Week starts on <select id="dpWd" style="width:auto;min-height:32px;padding:2px 6px;font-size:14px">' + WDAYS.map(function (w) { return '<option' + (w === WEEKDAY ? ' selected' : '') + '>' + w + '</option>'; }).join('') + '</select> (collection day) and ends ' + WDAYS[(WDAYS.indexOf(WEEKDAY) + 6) % 7] + (R ? ' ' + nd(R.end) : '') + '.';
-        document.getElementById('dpWd').onchange = function () {
-          var v = this.value; this.disabled = true;
-          window.HHC.run('payroll', window.HHC.pin(), 'weekDay', { set: v }).then(function (w) { WEEKDAY = w; DASHR = {}; drawDash(); toast('Income week now starts on ' + w); }).catch(function (e) { fail(e); drawDash(); });
-        };
-      }
-    }
     var el = document.getElementById('czDash'); if (!el) return;
     el.innerHTML = '<div class="cz"><p class="hint" style="margin:0 0 10px">' + esc(sub) + ' · ' + pts + ' patient' + (pts === 1 ? '' : 's') + '</p>' +
       row('HappyHearts income (patients)', peso(X.HHIncome)) + row('Misc income', peso(X.OtherIncome)) + row('Total income', peso(X.TotalIncome), 'tot') +

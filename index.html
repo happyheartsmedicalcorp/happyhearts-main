@@ -10,8 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HappyHearts">
 <script src="config.js"></script>
-<script src="census.js?v=20261215-2"></script>
-<script src="payroll.js?v=20261215-2"></script><!-- change the v= number after each update so browsers load the new file -->
+<script src="census.js?v=20261217-1"></script><!-- change the v= number after each update so browsers load the new file -->
 <meta name="theme-color" content="#0b57c2">
 <style>
 :root{color-scheme:light;--bg:#f2f6fc;--card:#fff;--ink:#0d1626;--mute:#556075;--line:#dbe4f1;--pri:#0b57c2;--pri-ink:#fff;--acc:#0d1626;--ok:#17784e;--warn:#a35a00;--bad:#c8102e;--soft:#e5eefb}
@@ -113,7 +112,7 @@ th{color:var(--mute);font-size:13px}td.n,th.n{text-align:right;font-variant-nume
 .kp.net{border:2px solid #1f7a3f;background:#f2fbf5}.kp.net>span{color:#0f4f26;font-weight:700}.kp.net>b{color:#1f7a3f}
 details.more details.more{margin-top:6px;border-top:1px solid var(--line)}details.more>summary{cursor:pointer;font-weight:700;padding:10px 0;list-style:none;display:flex;justify-content:space-between;gap:8px}details.more>summary span{font-weight:400;color:var(--mute);font-size:14px;flex:1}details.more>summary::after{content:'Show ▾';color:var(--pri);font-size:14px}details.more[open]>summary::after{content:'Hide ▴'}details.card.more{padding-top:6px;padding-bottom:6px}
 .att .pill{font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;white-space:nowrap}.att .ok{background:#e7f6ec;color:#17784e}.att .late{background:#fde8ea;color:#b3261e}.att .off{background:#eef1f5;color:#556075}
-@media(max-width:700px){.sseg button{padding:8px 8px;font-size:14px}.kp3{grid-template-columns:1fr 1fr}.kp3 .net{grid-column:1/-1;order:-1}.kp>b{font-size:26px}}
+@media(max-width:700px){.kp3{grid-template-columns:1fr 1fr}.kp3 .net{grid-column:1/-1;order:-1}.kp>b{font-size:26px}}
 </style>
 </head>
 <body>
@@ -186,9 +185,7 @@ details.more details.more{margin-top:6px;border-top:1px solid var(--line)}detail
   </section>
 
   <section id="v-dash" hidden>
-    <div class="sumtop"><h1>Summary</h1><div class="sseg" role="group" aria-label="Period"><button type="button" data-dp="day" class="on">Today</button><button type="button" data-dp="week">Week</button><button type="button" data-dp="month">Month</button><button type="button" data-dp="custom">Custom</button></div></div>
-    <div id="dpCustom" class="sumtop" hidden style="justify-content:flex-end;margin-top:-4px"><div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><div style="width:170px"><label for="dpF">From</label><input type="date" id="dpF"></div><div style="width:170px"><label for="dpT">To</label><input type="date" id="dpT"></div></div></div>
-    <div id="dpWeek" class="hint" hidden style="text-align:right;margin:-6px 0 10px"></div>
+    <div class="sumtop"><h1>Summary</h1><div class="sseg" role="group" aria-label="Period"><button type="button" data-dp="day" class="on">Today</button><button type="button" data-dp="week">Week</button><button type="button" data-dp="month">Month</button></div></div>
     <div class="kp3">
       <div class="kp"><span>Total patients</span><b id="kPt">–</b><small id="kPtS"></small></div>
       <div class="kp"><span>Staff present today</span><b id="sPres">0</b><small><span id="sPresL">of 0 staff</span> · <span id="sAbs">0</span> absent · <span id="sLate">0</span> late</small><i id="sPt" hidden></i><i id="sLateW" hidden></i></div>
@@ -202,12 +199,16 @@ details.more details.more{margin-top:6px;border-top:1px solid var(--line)}detail
       <div class="seg" role="group" aria-label="Chart view"><button type="button" id="bDay" aria-pressed="true">By day</button><button type="button" id="bWeek" aria-pressed="false">By week</button><button type="button" id="bMon" aria-pressed="false">By month</button></div>
       <div class="chart" id="ychart"></div><div class="mlab" id="ylab"></div>
     </div>
-    <details class="card more" id="attBox"><summary>Attendance <span>(time in / out, late)</span></summary>
+    <details class="card more" id="attBox"><summary>Attendance <span>(time in / out, late, monthly)</span></summary>
       <div class="row" style="justify-content:space-between;align-items:end;margin-top:6px"><h2 id="dTitle" style="margin:0;flex:2 1 220px;font-size:16px">Attendance</h2><div style="flex:0 1 190px"><label for="sel">Date</label><input type="date" id="sel"></div><button class="btn ghost" id="bRefresh" style="flex:0 0 auto;width:auto">↻</button></div>
       <div id="dTable" style="margin-top:10px"></div>
       <div class="row" style="margin-top:8px"><button class="btn ghost" id="bExcuse" style="width:auto;min-height:36px;padding:6px 12px;font-size:14px">Don’t count late for this day</button><span class="msg" id="exmsg"></span></div>
+      <details class="more"><summary>Monthly attendance <span>(days, late, OT, UT, hours)</span></summary>
+        <div style="max-width:200px;margin-top:10px"><label for="msum">Month</label><input type="month" id="msum"></div>
+        <div id="msTable" style="margin-top:12px"><p class="hint">Loading…</p></div>
+        <p class="hint">Days = days with a Time In. Hours count only days with both Time In and Time Out. Late, OT and UT use each person’s own hours. Radtech is on call, so no late, OT or UT.</p>
+      </details>
     </details>
-    <details class="card more" id="payBox"><summary>Payroll <span>(hours × rate = salary, every 15 days)</span></summary><div id="payroll" style="margin-top:10px"><p class="hint">Loading…</p></div></details>
     <details class="card more"><summary>Income details <span>(collections, misc, expenses, ultrasound / X-ray)</span></summary><div id="czDash" style="margin-top:10px"></div></details>
   </section>
   <section id="v-entry" hidden></section>
@@ -318,7 +319,7 @@ function show(v){
   $('#tabs').hidden=[...document.querySelectorAll('#tabs button')].filter(b=>!b.hidden).length<2;
   for(const s of ['login','att','pt','dash','set',...CZV])$('#v-'+s).hidden=s!==v;
   if(v==='set'){const adm=ST.user.role==='admin';$('#setHours').hidden=!adm;$('#setClinic').hidden=!adm;if(adm)loadDash();if(window.CZ)CZ.show('setpl')}  /* secretary: price list only */
-  if(v==='dash'){loadDash();if(window.CZ)CZ.dash()}if(v==='pt')refreshPt();
+  if(v==='dash'){loadDash();loadSummary();if(window.CZ)CZ.dash()}if(v==='pt')refreshPt();
   if(CZV.includes(v))CZ.show(v);
 }
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.hidden)show(b.dataset.v)});
@@ -462,7 +463,7 @@ function renderSummary(R){
   const rows=R.rows.slice().sort((a,b)=>b.days-a.days||a.name.localeCompare(b.name));
   $('#msTable').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Name</th><th class="n">Days</th><th class="n">Late</th><th class="n">OT</th><th class="n">UT</th><th class="n">Total rendered hrs</th></tr></thead><tbody>${rows.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b> <span class="hint">${esc(r.role)}</span></td><td class="n" data-l="Days"><b>${r.days}</b></td><td class="n" data-l="Late">${r.oncall?'—':r.late?r.late+'×':'0'}</td><td class="n" data-l="OT">${r.oncall?'—':r.ot?dur(r.ot):'—'}</td><td class="n" data-l="UT">${r.oncall?'—':r.ut?dur(r.ut):'—'}</td><td class="n" data-l="Rendered hrs"><b>${r.hours.toFixed(1)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="hint">No staff yet.</p>';
 }
-$('#payBox').addEventListener('toggle',function(){if(this.open&&window.PAY)PAY.show()});
+$('#msum').addEventListener('change',loadSummary);
 $('#bWeek').onclick=()=>{chartMode='week';renderChart()};$('#bMon').onclick=()=>{chartMode='month';renderChart()};
 $('#sel').addEventListener('change',loadDash);$('#yr').addEventListener('change',loadDash);$('#bRefresh').onclick=loadDash;
 const fresh=()=>{for(const k in DASH)DASH[k]._t=0};
