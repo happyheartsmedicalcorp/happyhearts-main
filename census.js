@@ -1173,27 +1173,57 @@
 
   /* ================================================================ DASHBOARD CARD (admin) */
   /* Summary → Total income: tap Today / This week / This month. Net income of HappyHearts is highlighted. */
-  var DASHP = 'day', DASHD = null;
+  var DASHP = 'day', DASHD = null, DASHC = null, SHOWNET = false;
   function dash() {
     var el = document.getElementById('czDash'); if (!el) return;
+    SHOWNET = false;   /* each time Summary opens, the income is hidden until tapped */
+    custInit();
     call('dash').then(function (d) { DASHD = d; drawDash(); }).catch(function () { el.innerHTML = ''; });
   }
-  /* Summary: the three boxes (patients, net income) follow Today / Week / Month; the income details open when tapped */
+  /* Custom period: From / To dates → the same census report (Census) for that range */
+  function custInit() {
+    var f = document.getElementById('dcF'), t = document.getElementById('dcT'), go = document.getElementById('dcGo');
+    if (!f || f.dataset.ok) return; f.dataset.ok = '1';
+    var nw = new Date(), td = (B && B.today) || (nw.getFullYear() + '-' + ('0' + (nw.getMonth() + 1)).slice(-2) + '-' + ('0' + nw.getDate()).slice(-2));
+    f.value = td.slice(0, 8) + '01'; t.value = td; mdDate(f); mdDate(t);
+    go.onclick = function () {
+      var a = f.value, z = t.value, msg = document.getElementById('dcMsg');
+      if (!a || !z) { msg.textContent = 'Type both dates (MM/DD/YYYY).'; return; }
+      if (a > z) { var x = a; a = z; z = x; f.value = a; t.value = z; }
+      msg.innerHTML = '<span class="spin"></span> Loading…'; go.disabled = true;
+      call('report', { from: a, to: z }).then(function (c) { DASHC = { from: a, to: z, X: c.totals || {}, pts: c.patients || 0 }; msg.textContent = ''; drawDash(); })
+        .catch(function (e) { msg.textContent = (e && e.message) || 'Could not load.'; }).then(function () { go.disabled = false; });
+    };
+  }
+  /* Summary: the boxes (patients, net income) follow Today / Week / Month / Custom; the income details open when tapped.
+     Amounts stay hidden (₱ ••••••) until the Net income box is tapped */
   function drawDash() {
     var d = DASHD; if (!d) return;
-    var X = d[DASHP] || {}, pts = { day: d.dayPatients, week: d.weekPatients, month: d.monthPatients }[DASHP];
-    var sub = { day: nd(d.today), week: nd(d.weekFrom) + ' – ' + nd(d.today), month: nd(d.monthFrom) + ' – ' + nd(d.monthTo) }[DASHP];
+    var cust = DASHP === 'custom', C = DASHC;
+    var X = cust ? (C ? C.X : null) : d[DASHP] || {}, pts = cust ? (C ? C.pts : null) : { day: d.dayPatients, week: d.weekPatients, month: d.monthPatients }[DASHP];
+    var sub = cust ? (C ? nd(C.from) + ' – ' + nd(C.to) : 'Choose the dates, then tap Show') : { day: nd(d.today), week: nd(d.weekFrom) + ' – ' + nd(d.today), month: nd(d.monthFrom) + ' – ' + nd(d.monthTo) }[DASHP];
+    var when = cust ? (C ? nd(C.from).slice(0, 5) + ' – ' + nd(C.to).slice(0, 5) : '') : { day: 'today', week: 'this week', month: 'this month' }[DASHP];
+    var M = function (v) { return SHOWNET ? peso(v) : '₱ ••••••'; };
     var set = function (id, h) { var x = document.getElementById(id); if (x) x.innerHTML = h; };
-    set('kPt', String(pts)); set('kPtS', esc(sub)); set('kNet', peso(X.NetIncome)); set('kNetS', 'after expenses · ' + esc({ day: 'today', week: 'this week', month: 'this month' }[DASHP]));
+    var dc = document.getElementById('dCust'); if (dc) dc.hidden = !cust;
+    set('kPt', pts == null ? '–' : String(pts)); set('kPtS', esc(sub));
+    var kn = document.getElementById('kNet');
+    if (kn) { kn.innerHTML = X ? M(X.NetIncome) : '–'; kn.classList.toggle('masked', !SHOWNET && !!X); }
+    set('kNetS', !X ? 'after expenses' : SHOWNET ? 'after expenses' + (when ? ' · ' + esc(when) : '') + ' · <span class="eye">🙈 Hide</span>' : '<span class="eye">👁 Tap to view</span>');
+    var box = kn && kn.closest('.kp');
+    if (box) { box.setAttribute('role', 'button'); box.tabIndex = 0; box.title = SHOWNET ? 'Hide the amounts' : 'Show the amounts';
+      box.onclick = function () { SHOWNET = !SHOWNET; drawDash(); }; box.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); box.onclick(); } }; }
     $$('#v-dash [data-dp]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-dp') === DASHP); b.onclick = function () { DASHP = b.getAttribute('data-dp'); drawDash(); }; });
     var el = document.getElementById('czDash'); if (!el) return;
-    el.innerHTML = '<div class="cz"><p class="hint" style="margin:0 0 10px">' + esc(sub) + ' · ' + pts + ' patient' + (pts === 1 ? '' : 's') + '</p>' +
-      row('HappyHearts income (patients)', peso(X.HHIncome)) + row('Misc income', peso(X.OtherIncome)) + row('Total income', peso(X.TotalIncome), 'tot') +
-      row('Less expenses deducted', peso(-X.ExpDeducted)) + row('Net income', peso(X.NetIncome), 'tot') +
-      row('Out-of-pocket expenses (not deducted)', peso(X.ExpOutOfPocket)) +
+    if (!X) { el.innerHTML = '<p class="hint" style="margin:0">Choose the dates above, then tap <b>Show</b>.</p>'; return; }
+    el.innerHTML = '<div class="cz"><p class="hint" style="margin:0 0 10px">' + esc(sub) + ' · ' + pts + ' patient' + (pts === 1 ? '' : 's') +
+      (SHOWNET ? '' : ' · <b style="color:#1d4ed8">amounts hidden: tap the Net income box to view</b>') + '</p>' +
+      row('HappyHearts income (patients)', M(X.HHIncome)) + row('Misc income', M(X.OtherIncome)) + row('Total income', M(X.TotalIncome), 'tot') +
+      row('Less expenses deducted', M(-X.ExpDeducted)) + row('Net income', M(X.NetIncome), 'tot') +
+      row('Out-of-pocket expenses (not deducted)', M(X.ExpOutOfPocket)) +
       '<div style="margin-top:12px;padding-top:6px;border-top:2px dashed var(--line)"><div class="hint" style="margin:0 0 4px">Separate, not included in the totals above</div>' +
-      row('Ultrasound collections', peso(X.Ultrasound)) + row('X-ray collections', peso(X.Xray)) + row('Ultrasound + X-ray total', peso((X.Ultrasound || 0) + (X.Xray || 0))) +
-      row('Less RDT fees / ultrasound &amp; X-ray expenses', peso(-(X.ExpUSXR || 0))) + row('Ultrasound + X-ray net', peso(X.USXRNet), 'tot') + '</div>' +
+      row('Ultrasound collections', M(X.Ultrasound)) + row('X-ray collections', M(X.Xray)) + row('Ultrasound + X-ray total', M((X.Ultrasound || 0) + (X.Xray || 0))) +
+      row('Less RDT fees / ultrasound &amp; X-ray expenses', M(-(X.ExpUSXR || 0))) + row('Ultrasound + X-ray net', M(X.USXRNet), 'tot') + '</div>' +
       '<div style="display:flex;justify-content:space-between;gap:10px;margin-top:10px;align-items:center"><span class="hint" style="margin:0">Counted from ' + esc(nd(d.start)) + '.</span>' +
       '<button class="btn ghost noprint" id="czOpen" style="width:auto;min-height:36px;padding:6px 14px">Open census</button></div></div>';
     document.getElementById('czOpen').onclick = function () { CENT = 'cen'; window.HHC.show('cen'); };
