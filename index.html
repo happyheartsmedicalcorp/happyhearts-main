@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HappyHearts">
 <script src="config.js"></script>
-<script src="census.js?v=20261217-2"></script><!-- change the v= number after each update so browsers load the new file -->
+<script src="census.js?v=20261218-1"></script><!-- change the v= number after each update so browsers load the new file -->
 <meta name="theme-color" content="#0b57c2">
 <style>
 :root{color-scheme:light;--bg:#f2f6fc;--card:#fff;--ink:#0d1626;--mute:#556075;--line:#dbe4f1;--pri:#0b57c2;--pri-ink:#fff;--acc:#0d1626;--ok:#17784e;--warn:#a35a00;--bad:#c8102e;--soft:#e5eefb}
@@ -111,7 +111,8 @@ th{color:var(--mute);font-size:13px}td.n,th.n{text-align:right;font-variant-nume
 .sumtop{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 12px}.sumtop h1{margin:0;font-size:24px}
 .sseg{display:inline-grid;grid-auto-flow:column;background:#e8eef8;border-radius:12px;padding:4px;gap:4px}.sseg button{border:0;background:transparent;border-radius:9px;padding:8px 16px;font:inherit;font-weight:700;color:var(--mute);cursor:pointer;min-height:40px}.sseg button.on{background:#fff;color:var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .kp3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}.kp{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column}.kp>span{font-size:14px;color:var(--mute)}.kp>b{font-size:30px;line-height:1.15;font-variant-numeric:tabular-nums}.kp small{font-size:13px;color:var(--mute)}.kp .lt{font-size:15px;color:#b3261e;font-weight:700}
-.kp.net{border:2px solid #1f7a3f;background:#f2fbf5}.kp.net>span{color:#0f4f26;font-weight:700}.kp.net>b{color:#1f7a3f}
+.kp.net{border:2px solid #1f7a3f;background:#f2fbf5;cursor:pointer}.kp.net .eye{color:#1d4ed8;font-weight:700;white-space:nowrap}.kp.net b.masked{letter-spacing:3px}
+.dcust{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}.dcust>span{color:var(--mute);font-size:14px}.dcust input{width:auto}.dcust .mdwrap{width:165px;flex:0 0 165px;margin:0}.dcust .mdwrap input{width:100%;margin:0}@media(max-width:600px){.dcust .mdwrap{width:140px;flex-basis:140px}}.dcust .btn{width:auto;min-height:40px;padding:6px 18px}.kp.net>span{color:#0f4f26;font-weight:700}.kp.net>b{color:#1f7a3f}
 details.more details.more{margin-top:6px;border-top:1px solid var(--line)}details.more>summary{cursor:pointer;font-weight:700;padding:10px 0;list-style:none;display:flex;justify-content:space-between;gap:8px}details.more>summary span{font-weight:400;color:var(--mute);font-size:14px;flex:1}details.more>summary::after{content:'Show ▾';color:var(--pri);font-size:14px}details.more[open]>summary::after{content:'Hide ▴'}details.card.more{padding-top:6px;padding-bottom:6px}
 .att .pill{font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;white-space:nowrap}.att .ok{background:#e7f6ec;color:#17784e}.att .late{background:#fde8ea;color:#b3261e}.att .off{background:#eef1f5;color:#556075}
 @media(max-width:700px){.kp3{grid-template-columns:1fr 1fr}.kp3 .net{grid-column:1/-1;order:-1}.kp>b{font-size:26px}}
@@ -187,7 +188,8 @@ details.more details.more{margin-top:6px;border-top:1px solid var(--line)}detail
   </section>
 
   <section id="v-dash" hidden>
-    <div class="sumtop"><h1>Summary</h1><div class="sseg" role="group" aria-label="Period"><button type="button" data-dp="day" class="on">Today</button><button type="button" data-dp="week">Week</button><button type="button" data-dp="month">Month</button></div></div>
+    <div class="sumtop"><h1>Summary</h1><div class="sseg" role="group" aria-label="Period"><button type="button" data-dp="day" class="on">Today</button><button type="button" data-dp="week">Week</button><button type="button" data-dp="month">Month</button><button type="button" data-dp="custom">Custom</button></div></div>
+    <div class="dcust" id="dCust" hidden><span>From</span><input type="date" id="dcF"><span>to</span><input type="date" id="dcT"><button type="button" class="btn" id="dcGo">Show</button><span class="hint" id="dcMsg" style="margin:0"></span></div>
     <div class="kp3">
       <div class="kp"><span>Total patients</span><b id="kPt">–</b><small id="kPtS"></small></div>
       <div class="kp"><span>Staff present today</span><b id="sPres">0</b><small><span id="sPresL">of 0 staff</span> · <span id="sAbs">0</span> absent · <span id="sLate">0</span> late</small><i id="sPt" hidden></i><i id="sLateW" hidden></i></div>
