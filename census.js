@@ -636,7 +636,7 @@
     if (e.discountType === 'PctOff' && !(e.pct > 0)) return toast('Type the discount % (or choose another discount)', true);
     b.disabled = true; b.textContent = 'Saving…';
     var v = { id: e.id, date: e.date, labNo: e.nos.labNo.auto ? '' : e.nos.labNo.v, procNo: e.nos.procNo.auto ? '' : e.nos.procNo.v,
-      consultNo: e.nos.consultNo.auto ? '' : e.nos.consultNo.v, labVisitId: e.labVisitId || '', emrDraft: e.emrDraft || '', addTo: e.addTo ? e.addTo.id : '', separate: !!e.separate, patient: e.patient, address: e.address || '', contact: e.contact || '', birthday: e.birthday, age: e.birthday ? ageAt(e.birthday, e.date) : e.age, sex: e.sex, discountType: e.discountType, discountPct: e.pct, remarks: e.remarks, vitals: hasConsult() ? (e.vitals || {}) : {},
+      consultNo: e.nos.consultNo.auto ? '' : e.nos.consultNo.v, labVisitId: e.labVisitId || '', emrDraft: e.emrDraft || '', addTo: e.addTo ? e.addTo.id : '', separate: !!e.separate, dupOk: !!e.dupOk, patient: e.patient, address: e.address || '', contact: e.contact || '', birthday: e.birthday, age: e.birthday ? ageAt(e.birthday, e.date) : e.age, sex: e.sex, discountType: e.discountType, discountPct: e.pct, remarks: e.remarks, vitals: hasConsult() ? (e.vitals || {}) : {},
       lines: e.lines.map(function (l) { return { custom: !!l.custom, hhPct: num(l.hhPct), isCost: !!l.isCost, type: l.type, group: l.group, item: l.item, recordedAs: l.recordedAs, price: num(l.price), charged: num(l.charged), inHH: l.inHH !== false,
         sendOut: num(l.sendOut), readersFee: num(l.readersFee), rmtFee: num(l.rmtFee), doctorPF: num(l.doctorPF), pathoFee: num(l.pathoFee), referralFee: num(l.referralFee),
         reader: l.reader, rmt: l.rmt, doctor: l.doctor, pathologist: l.pathologist, referredBy: l.referredBy }; }) };
@@ -644,10 +644,16 @@
     if (!ap) { b.disabled = false; b.textContent = 'Save entry'; return; }
     busy(call('saveVisit', { visit: v, pin: ap.pin })).then(function (r) {
       setTimeout(function () { loadDir(true).catch(function () {}); }, 1500);   /* the new / updated patient appears in suggestions */
+      if (r.dupConsult) {   /* already a consultation with the same doctor today: usually a double entry */
+        b.disabled = false; b.textContent = 'Save entry';
+        var dc = r.dupConsult;
+        if (!confirm(dc.patient + ' already has a consultation with ' + dc.doctor + ' today (' + dc.nos + ').\n\nThis looks like a double entry.\n\nOK = save another consultation with ' + dc.doctor + ' anyway\nCancel = go back (nothing is saved)')) return;
+        e.dupOk = true; return save();
+      }
       if (r.needMerge) {   /* this patient already has a record today */
         b.disabled = false; b.textContent = 'Save entry';
         var nm = r.needMerge;
-        if (confirm(nm.patient + ' already has ' + nm.nos + ' today (' + nm.tests.join(', ') + ').\n\nOK = add these tests to ' + nm.nos + ' (recommended: one patient number for the day)\nCancel = save as a separate entry')) addToSet(e, nm); else e.separate = true;
+        if (confirm(nm.patient + ' already has ' + nm.nos + ' today (' + nm.tests.join(', ') + ').\n\nOK = add to ' + nm.nos + ' (recommended: one entry a day; a consultation with another doctor goes here too)\nCancel = save as a separate entry')) addToSet(e, nm); else e.separate = true;
         return save();
       }
       e.lines.forEach(function (l) { [['reader', 'readers'], ['rmt', 'rmts'], ['pathologist', 'pathologists'], ['referredBy', 'referrers']].forEach(function (p) {
