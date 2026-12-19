@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HappyHearts">
 <script src="config.js"></script>
-<script src="census.js?v=20261218-1"></script><!-- change the v= number after each update so browsers load the new file -->
+<script src="census.js?v=20261219-1"></script><!-- change the v= number after each update so browsers load the new file -->
 <meta name="theme-color" content="#0b57c2">
 <style>
 :root{color-scheme:light;--bg:#f2f6fc;--card:#fff;--ink:#0d1626;--mute:#556075;--line:#dbe4f1;--pri:#0b57c2;--pri-ink:#fff;--acc:#0d1626;--ok:#17784e;--warn:#a35a00;--bad:#c8102e;--soft:#e5eefb}
@@ -493,10 +493,13 @@ $('#bReg').onclick=async()=>{const m=$('#devmsg');m.className='msg';m.textConten
 let unArm=false;
 $('#bUnreg').onclick=async()=>{const m=$('#devmsg');if(!unArm){unArm=true;$('#bUnreg').textContent='Tap again to remove';setTimeout(()=>{unArm=false;$('#bUnreg').textContent='Remove all clinic computers'},3500);return}
   unArm=false;$('#bUnreg').textContent='Remove all clinic computers';try{ST.device=await run('removeDevices',PIN,DEV);setClinicHere(false);memo.set(ST);renderDev();m.className='msg ok';m.textContent='Removed. Staff can Time In from any device until you register a computer again.'}catch(e){m.className='msg err';m.textContent=errMsg(e)}};
-/* On the clinic computer, staff are logged out after 90 seconds without activity. */
+/* On the clinic computer, staff are logged out after a time without activity: 90 seconds for Time In only,
+   20 minutes for staff who encode patients (secretary, radtech), so they are not logged out while talking with a patient.
+   What was being typed in New patient is kept (autosave) and comes back after logging in again. */
 let idleOut;
-function armIdle(){clearTimeout(idleOut);if(onClinicPC()&&ST&&ST.user.role!=='admin')idleOut=setTimeout(()=>{store.set(null);showLogin()},90000)}
-['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(ST&&$('#v-login').hidden)armIdle()},{passive:true}));
+const idleMs=()=>ST&&ST.user&&(ST.user.role==='secretary'||/rad\s*tech/i.test(ST.user.title||''))?20*60000:90000;
+function armIdle(){clearTimeout(idleOut);if(onClinicPC()&&ST&&ST.user.role!=='admin')idleOut=setTimeout(()=>{store.set(null);showLogin('Logged out after no activity. What you were typing in New patient was kept.')},idleMs())}
+['pointerdown','keydown','input','wheel','touchstart'].forEach(ev=>document.addEventListener(ev,()=>{if(ST&&$('#v-login').hidden)armIdle()},{passive:true,capture:true}));
 
 /* ---------- clock + refresh ---------- */
 function tick(){const now=new Date();$('#clock').textContent=now.toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit',timeZone:TZ});$('#date').textContent=now.toLocaleDateString('en-PH',{weekday:'long',timeZone:TZ})+', '+fdate(now.toLocaleDateString('en-CA',{timeZone:TZ}))}

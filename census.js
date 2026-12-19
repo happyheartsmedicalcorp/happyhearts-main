@@ -100,6 +100,7 @@
     '.cz .nosrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}.cz .nosrow .nomain{flex:2 1 220px}.cz .nosrow .nosmall{flex:1 1 130px;max-width:190px}',
     '.cz .nosrow .nomain input{font-size:20px;font-weight:800;color:var(--ink,#111)}.cz .nosrow .nosmall label{font-size:11px}.cz .nosrow .nosmall input{font-size:13px;min-height:34px;padding:4px 8px}.cz .nosrow .nosmall .btn{min-height:34px;padding:4px 8px;font-size:12px}',
     '.cz .nossub{font-size:11px;color:var(--mute);font-weight:400;margin-top:2px}',
+    '.cz .restored{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#fff7e0;border:1.5px solid #f2c94c;color:#6b4e00;border-radius:12px;padding:10px 14px;margin:0 0 12px;font-size:14px}.cz .restored .btn{width:auto;min-height:36px;padding:6px 14px}',
     '.cz .ri.sugmsg{cursor:default;color:var(--mute)}.cz .ri.sugmsg:hover{background:none}.cz .ri.sugmsg b{color:#111}',
     '.cz .spin{display:inline-block;width:12px;height:12px;border:2px solid #cbd5e1;border-top-color:#1d4ed8;border-radius:50%;animation:czsp .7s linear infinite;vertical-align:-2px}@keyframes czsp{to{transform:rotate(360deg)}}',
     '.cz .labno{display:flex;gap:6px}.cz .labno input[readonly]{background:#f6f8fb;color:var(--mute)}.cz .labno .btn{min-height:44px;padding:6px 12px;flex:none}',
@@ -212,11 +213,32 @@
   }
   function blank() { return { id: null, date: B.today, nos: blankNos(), peek: null, birthday: '', patient: '', age: '', sex: '', address: '', contact: '', discountType: 'Regular', pct: 0, remarks: '', vitals: {}, lines: [], tab: B.perms.types[0], q: '', group: '', hi: 0 }; }
 
+  /* ---------- the New patient form is kept on this computer while it is typed (autosave), so a logout or a closed page does not lose it.
+     Only for the same staff, the same day; Save entry or Clear removes it ---------- */
+  var DKEY = 'hh-cz-entry-draft', dkT;
+  function draftUser() { var u = window.HHC && HHC.user && HHC.user(); return u ? String(u.name || '') : ''; }
+  function keepDraft() {
+    try {
+      if (!E || E.id || !B || !draftUser()) return;
+      if (!String(E.patient || '').trim() && !(E.lines || []).length) { localStorage.removeItem(DKEY); return; }
+      var c = JSON.parse(JSON.stringify(E)); delete c.restoredAt;
+      localStorage.setItem(DKEY, JSON.stringify({ user: draftUser(), day: B.today, at: Date.now(), e: c }));
+    } catch (x) { }
+  }
+  function dropDraft() { try { localStorage.removeItem(DKEY); } catch (x) { } }
+  function takeDraft() {
+    try { var d = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (!d || !d.e || d.user !== draftUser() || d.day !== B.today || Date.now() - d.at > 12 * 3600e3) return null; return d; } catch (x) { return null; }
+  }
+  ['input', 'change', 'click'].forEach(function (ev) { document.addEventListener(ev, function (x) { if (x.target && x.target.closest && x.target.closest('#v-entry')) { clearTimeout(dkT); dkT = setTimeout(keepDraft, 500); } }, true); });
+  setInterval(function () { var v = document.getElementById('v-entry'); if (v && !v.hidden) keepDraft(); }, 5000);
+  window.addEventListener('pagehide', keepDraft);
+
   function viewEntry() {
     var el = $('#v-entry');
-    if (!E) E = blank();
+    if (!E) { var dr = takeDraft(); if (dr) { E = dr.e; E.restoredAt = dr.at; } else E = blank(); }
     var e = E, P = B.perms;
-    el.innerHTML = '<div class="cz"><div class="cz-entry">' +
+    var rst = e.restoredAt && !e.id ? '<div class="restored"><span>↺ <b>Restored the entry you were typing</b> (last saved on this computer at ' + new Date(e.restoredAt).toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' }) + '). Check it, then Save entry.</span><button type="button" class="btn ghost" id="eDraftClear">Clear and start new</button></div>' : '';
+    el.innerHTML = '<div class="cz">' + rst + '<div class="cz-entry">' +
       '<div>' +
         (e.id ? '' : '<div id="eDrafts"></div>') +
         (e.id && !B.perms.edit ? '<p class="warn" style="margin:0 0 10px">You can change the patient\'s details (name, birthday, age, sex, address, remarks, vital signs, doctor names). Changing tests, amounts, the discount or the date needs <b>Admin</b>.</p>' : '') +
@@ -305,7 +327,11 @@
       if (ev.key === 'Enter') { ev.preventDefault(); if (items[e.hi]) { add(items[e.hi].getAttribute('data-id')); this.value = ''; e.q = ''; e.hi = 0; results(); } }
     });
     $('#eCustom').onclick = custom;
-    $('#eClear').onclick = function () { E = blank(); viewEntry(); };
+    $('#eClear').onclick = function () {
+      if ((String(e.patient || '').trim() || (e.lines || []).length) && !e.id && !confirm('Clear this entry? What you typed will be removed.')) return;
+      E = blank(); dropDraft(); viewEntry();
+    };
+    if ($('#eDraftClear')) $('#eDraftClear').onclick = function () { if (!confirm('Clear the restored entry and start a new one?')) return; E = blank(); dropDraft(); viewEntry(); };
     $('#eSave').onclick = save;
     if ($('#eSep')) $('#eSep').onclick = function () { e.addTo = null; e.separate = true; e.nos = blankNos(); viewEntry(); toast('This will be saved as a separate entry.'); };
     results(); lines();
@@ -630,7 +656,7 @@
       toast((r.merged ? 'Added to ' : 'Saved ') + [r.labNo, r.procNo, r.consultNo].filter(Boolean).join(' · ') + (r.merged && B.perms.money ? ' · collected now ' + peso(r.collectedNow) : '') + (B.perms.money ? ' · HappyHearts ' + peso(r.hhIncome) : '') + ' · patient counted' + (r.lab ? ' · ' + r.lab : ''), /NOT sent/.test(r.lab || ''));
       if (e.emrDraft) DR.list = (DR.list || []).filter(function (x) { return x.id !== e.emrDraft; });   /* Main closes the EMR request when it saves */
       setTimeout(function () { listCall({ from: B.today, to: B.today, q: '' }).catch(function () {}); }, 400);   /* Records shows the new entry at once */
-      E = blank(); viewEntry(); $('#ePat').focus(); drafts(true);
+      E = blank(); dropDraft(); viewEntry(); $('#ePat').focus(); drafts(true);
     }).catch(function (err) { b.disabled = false; b.textContent = 'Save entry'; fail(err); });
     });
   }
