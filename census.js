@@ -67,6 +67,16 @@
     });
   }
   function spin(el) { el.innerHTML = '<div class="cz-spin"></div>'; }
+  /* Ultrasound & X-ray income: separate from HappyHearts income (blue box) */
+  function usxrSection(T, M) {
+    M = M || peso; var it = T.USXRItems || [], names = function (g) { return it.filter(function (x) { return x.group === g; }).map(function (x) { return esc(short(x.item)) + (x.count > 1 ? ' ×' + x.count : ''); }).join(', '); };
+    var nu = names('Ultrasound'), nx = names('X-ray');
+    return '<div class="usxr"><div class="usxr-h">Ultrasound &amp; X-ray income <span class="hint" style="font-weight:400;margin:0">(separate from HappyHearts)</span></div>' +
+      row('Ultrasound (' + (T.UltrasoundN || 0) + ')' + (nu ? ' · ' + nu : ''), M(T.Ultrasound || 0)) + row('X-ray (' + (T.XrayN || 0) + ')' + (nx ? ' · ' + nx : ''), M(T.Xray || 0)) +
+      row('Total collections', M((T.Ultrasound || 0) + (T.Xray || 0)), 'tot') + row('Less RDT fees / ultrasound &amp; X-ray expenses', M(-(T.ExpUSXR || 0))) +
+      row('Net income · Ultrasound &amp; X-ray', M(T.USXRNet || 0), 'tot') + '</div>';
+  }
+  function usxrOf(v) { return (v.items || []).reduce(function (a, i) { return a + (i.group === 'Ultrasound' || i.group === 'X-ray' ? num(i.charged) || 0 : 0); }, 0); }
   function row(a, b, cls) { return '<div class="cz-r' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><b>' + b + '</b></div>'; }
   function stat(v, l) { return '<div class="stat"><b>' + esc(v) + '</b><span>' + esc(l) + '</span></div>'; }
   /* records lists kept for this session only (not saved on the computer), so going back to Records is instant */
@@ -684,7 +694,9 @@
     var h = '<div class="card tot2"><b>Total</b>' + row('Records', live.length + (list.length > live.length ? ' (+' + (list.length - live.length) + ' void)' : '')) + row('Patients', Object.keys(pts).length);
     if (B.perms.money) {
       var sumk = function (k) { return live.reduce(function (a, v) { return a + (num(v[k]) || 0); }, 0); };
-      h += row('Patients paid', peso(sumk('Collected') || sumk('Gross') - sumk('Discount'))) + row('HappyHearts income', peso(sumk('HHIncome')), 'tot');
+      var us = live.reduce(function (a, v) { return a + usxrOf(v); }, 0);
+      h += row('Patients paid', peso(sumk('Collected') || sumk('Gross') - sumk('Discount'))) + row('HappyHearts income', peso(sumk('HHIncome')), 'tot') +
+        '<div class="usxr-t">' + row('Ultrasound &amp; X-ray income', peso(us), 'tot') + '</div><div class="hint" style="margin:6px 0 0">Ultrasound &amp; X-ray collections, separate from HappyHearts income.</div>';
     }
     return h + '</div>';
   }
@@ -692,7 +704,7 @@
   function vlist(list) {
     var money = B.perms.money;
     return '<div class="card" style="padding:8px 12px"><div class="scroll" style="max-height:none"><table class="t plist"><thead><tr><th>Date</th><th>Patient No.</th><th>Patient / tests done</th>' +
-      (money ? '<th class="n">Paid</th><th class="n">HappyHearts</th>' : '') + '</tr></thead><tbody>' +
+      (money ? '<th class="n">Paid</th><th class="n">HappyHearts</th><th class="n us-c">US / X-ray</th>' : '') + '</tr></thead><tbody>' +
       list.map(function (v) {
         return '<tr class="vc' + (v.status === 'Void' ? ' void' : '') + '" data-id="' + esc(v.id) + '" style="cursor:pointer">' +
           '<td style="white-space:nowrap">' + esc(nd(v.date)) + '</td>' +
@@ -701,7 +713,7 @@
           '<div class="hint" style="margin:2px 0 0;font-size:13px">' + esc(v.items.map(function (i) { return short(i.item); }).join(', ')) + '</div>' +
           (money && v.payments && v.payments.length > 1 ? '<div class="hint" style="margin:2px 0 0;font-size:13px;color:#0b57c2">paid in ' + v.payments.length + ' parts: ' + v.payments.map(function (p) { return esc(p.at) + ' ' + peso(p.amt); }).join(' · ') + '</div>' : '') +
           (v.needsReview ? '<div class="warn">Check: ' + esc(v.needsReview) + '</div>' : '') + '</td>' +
-          (money ? '<td class="n">' + (v.old ? '—' : peso(v.Collected || v.Gross - v.Discount)) + '</td><td class="n"><b>' + (v.old ? '—' : peso(v.HHIncome)) + '</b></td>' : '') + '</tr>';
+          (money ? '<td class="n">' + (v.old ? '—' : peso(v.Collected || v.Gross - v.Discount)) + '</td><td class="n"><b>' + (v.old ? '—' : peso(v.HHIncome)) + '</b></td><td class="n us-c"><b>' + (v.old || v.status === 'Void' || !usxrOf(v) ? '—' : peso(usxrOf(v))) + '</b></td>' : '') + '</tr>';
       }).join('') + '</tbody></table></div></div>';
   }
   var REC_EL = null;
@@ -853,9 +865,7 @@
         (T.OtherNet ? row('Other services (clearances, certificates)', peso(T.OtherNet)) : '') +
         row('Misc income (not from patient entries)', peso(T.OtherIncome)) +
         row('Less expenses deducted from HH', peso(-T.ExpDeducted)) + row('Net income', peso(T.NetIncome), 'tot') +
-        '<div style="margin-top:12px;padding-top:6px;border-top:2px dashed var(--line)"><div class="hint" style="margin:0 0 4px">Separate, not included in the total above</div>' +
-        row('Ultrasound collections', peso(T.Ultrasound)) + row('X-ray collections', peso(T.Xray)) + row('Ultrasound + X-ray', peso(T.Ultrasound + T.Xray)) +
-        row('Less RDT fees / ultrasound &amp; X-ray expenses', peso(-T.ExpUSXR)) + row('Ultrasound + X-ray net', peso(T.USXRNet), 'tot') + '</div></div>';
+        usxrSection(T) + '</div>';
     }
     var PB = c.patientsBy || {}, st2 = function (big, label, sub) { return '<div class="stat"><b>' + esc(big) + '</b><span>' + label + '</span>' + (sub ? '<div class="hint" style="margin:4px 0 0;font-size:12px">' + sub + '</div>' : '') + '</div>'; };
     h += '<div class="stats5">' + st2(c.patients, 'Total patients', 'each patient counted once a day') +
@@ -1239,6 +1249,12 @@
     var set = function (id, h) { var x = document.getElementById(id); if (x) x.innerHTML = h; };
     var dc = document.getElementById('dCust'); if (dc) dc.hidden = !cust;
     set('kPt', pts == null ? '–' : String(pts)); set('kPtS', esc(sub));
+    var ku = document.getElementById('kUs');
+    if (ku) { ku.innerHTML = X ? M(X.USXRNet || 0) : '–'; ku.classList.toggle('masked', !SHOWNET && !!X); }
+    set('kUsS', !X ? 'after RDT fees' : SHOWNET ? 'after RDT fees' + (when ? ' · ' + esc(when) : '') + ' · <span class="eye">🙈 Hide</span>' : '<span class="eye">👁 Tap to view</span>');
+    var ub = ku && ku.closest('.kp');
+    if (ub) { ub.setAttribute('role', 'button'); ub.tabIndex = 0; ub.title = SHOWNET ? 'Hide the amounts' : 'Show the amounts';
+      ub.onclick = function () { SHOWNET = !SHOWNET; drawDash(); }; ub.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ub.onclick(); } }; }
     var kn = document.getElementById('kNet');
     if (kn) { kn.innerHTML = X ? M(X.NetIncome) : '–'; kn.classList.toggle('masked', !SHOWNET && !!X); }
     set('kNetS', !X ? 'after expenses' : SHOWNET ? 'after expenses' + (when ? ' · ' + esc(when) : '') + ' · <span class="eye">🙈 Hide</span>' : '<span class="eye">👁 Tap to view</span>');
@@ -1253,9 +1269,7 @@
       row('HappyHearts income (patients)', M(X.HHIncome)) + row('Misc income', M(X.OtherIncome)) + row('Total income', M(X.TotalIncome), 'tot') +
       row('Less expenses deducted', M(-X.ExpDeducted)) + row('Net income', M(X.NetIncome), 'tot') +
       row('Out-of-pocket expenses (not deducted)', M(X.ExpOutOfPocket)) +
-      '<div style="margin-top:12px;padding-top:6px;border-top:2px dashed var(--line)"><div class="hint" style="margin:0 0 4px">Separate, not included in the totals above</div>' +
-      row('Ultrasound collections', M(X.Ultrasound)) + row('X-ray collections', M(X.Xray)) + row('Ultrasound + X-ray total', M((X.Ultrasound || 0) + (X.Xray || 0))) +
-      row('Less RDT fees / ultrasound &amp; X-ray expenses', M(-(X.ExpUSXR || 0))) + row('Ultrasound + X-ray net', M(X.USXRNet), 'tot') + '</div>' +
+      usxrSection(X, M) +
       '<div style="display:flex;justify-content:space-between;gap:10px;margin-top:10px;align-items:center"><span class="hint" style="margin:0">Counted from ' + esc(nd(d.start)) + '.</span>' +
       '<button class="btn ghost noprint" id="czOpen" style="width:auto;min-height:36px;padding:6px 14px">Open census</button></div></div>';
     document.getElementById('czOpen').onclick = function () { CENT = 'cen'; window.HHC.show('cen'); };
