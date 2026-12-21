@@ -6,7 +6,7 @@
   var SEARCH_T = { Lab: 1, Procedure: 1, Histopath: 1 };   /* consultation and other: no search box */
   var TL = { Lab: 'Laboratory', Procedure: 'Procedure', Histopath: 'Histopath', Consult: 'Consultation', Other: 'Other' };
   var DL = { Regular: 'Regular', Senior: 'Senior', PWD: 'PWD', Complimentary: 'Free / c/o', Other: 'Custom', Markup: '▲ Inpatient (+%)', PctOff: '▼ Discount (−%)' };
-  var MARKUPS = [5, 10, 15, 20, 25];
+  var MARKUPS = [5, 10, 15, 20, 25, 30, 40];
 
   /* ---------- small helpers ---------- */
   function $(s, el) { return (el || document).querySelector(s); }
@@ -310,12 +310,20 @@
       if (e.discountType !== 'Other') e.lines.forEach(function (l) { l.manual = false; l.charged = defCharged(l); applyFees(l); pctPF(l); });
       reprice(); lines();
     };
-    /* Inpatient markup (+5 to +25%, orange) or a custom % discount (green) */
+    /* Inpatient markup (+5 to +40% or a custom %, orange) or a custom % discount (green) */
     var pctBox = function () {
       var el = $('#ePct'); if (!el) return;
       if (e.discountType === 'Markup') {
-        el.innerHTML = '<div class="pctbox mk"><b>Inpatient price — add:</b>' + MARKUPS.map(function (m) { return '<button type="button" class="chip mk' + (e.pct === m ? ' on' : '') + '" data-mk="' + m + '">+' + m + '%</button>'; }).join('') + '<span style="flex-basis:100%;font-size:13px">Prices go UP by this %.</span></div>';
-        $$('#ePct [data-mk]').forEach(function (b) { b.onclick = function () { e.pct = +b.getAttribute('data-mk'); pctBox(); applyAll(); }; });
+        var cust = e.mkCustom || (e.pct > 0 && MARKUPS.indexOf(e.pct) < 0);
+        el.innerHTML = '<div class="pctbox mk"><b>Inpatient price — add:</b>' + MARKUPS.map(function (m) { return '<button type="button" class="chip mk' + (!cust && e.pct === m ? ' on' : '') + '" data-mk="' + m + '">+' + m + '%</button>'; }).join('') +
+          '<button type="button" class="chip mk' + (cust ? ' on' : '') + '" data-mk="c">Custom</button>' +
+          (cust ? '<span style="display:inline-flex;align-items:center;gap:4px"><b>+</b><input id="eMkIn" inputmode="decimal" value="' + (e.pct || '') + '" placeholder="e.g. 35"><b>%</b></span>' : '') +
+          '<span style="flex-basis:100%;font-size:13px">Prices go UP by this %.' + (cust ? ' Type 1 to 100.' : '') + '</span></div>';
+        $$('#ePct [data-mk]').forEach(function (b) { b.onclick = function () {
+          var m = b.getAttribute('data-mk');
+          if (m === 'c') { e.mkCustom = true; e.pct = 0; pctBox(); applyAll(); $('#eMkIn').focus(); return; }
+          e.mkCustom = false; e.pct = +m; pctBox(); applyAll(); }; });
+        if ($('#eMkIn')) $('#eMkIn').addEventListener('input', function () { var x = parseFloat(this.value); e.pct = x > 0 && x <= 100 ? Math.round(x * 100) / 100 : 0; applyAll(); });
       } else if (e.discountType === 'PctOff') {
         el.innerHTML = '<div class="pctbox dc"><b>Discount:</b><input id="ePctIn" inputmode="decimal" value="' + (e.pct || '') + '" placeholder="e.g. 10"><b>% off</b><span style="flex-basis:100%;font-size:13px">Prices go DOWN by this %.</span></div>';
         $('#ePctIn').addEventListener('input', function () { var x = parseFloat(this.value); e.pct = x > 0 && x < 100 ? x : 0; applyAll(); });
@@ -324,7 +332,7 @@
     pctBox();
     $$('#eDisc .chip').forEach(function (b) { b.onclick = function () {
       var d = b.getAttribute('data-d');
-      if (d !== e.discountType) e.pct = d === 'Markup' ? 5 : 0;
+      if (d !== e.discountType) { e.pct = d === 'Markup' ? 5 : 0; e.mkCustom = false; }
       e.discountType = d; $$('#eDisc .chip').forEach(function (x) { x.classList.toggle('on', x === b); });
       pctBox(); applyAll(); if (d === 'PctOff') $('#ePctIn').focus(); }; });
     $$('#eTabs .chip').forEach(function (b) { b.onclick = function () {
@@ -644,6 +652,7 @@
     if (!e.patient.trim()) return toast('Type the patient name', true);
     if (!e.lines.length) return toast('Add at least one test or service', true);
     if (e.discountType === 'PctOff' && !(e.pct > 0)) return toast('Type the discount % (or choose another discount)', true);
+    if (e.discountType === 'Markup' && !(e.pct > 0)) return toast('Type the inpatient % (or choose +5 to +40%)', true);
     b.disabled = true; b.textContent = 'Saving…';
     var v = { id: e.id, date: e.date, labNo: e.nos.labNo.auto ? '' : e.nos.labNo.v, procNo: e.nos.procNo.auto ? '' : e.nos.procNo.v,
       consultNo: e.nos.consultNo.auto ? '' : e.nos.consultNo.v, labVisitId: e.labVisitId || '', emrDraft: e.emrDraft || '', addTo: e.addTo ? e.addTo.id : '', separate: !!e.separate, dupOk: !!e.dupOk, patient: e.patient, address: e.address || '', contact: e.contact || '', birthday: e.birthday, age: e.birthday ? ageAt(e.birthday, e.date) : e.age, sex: e.sex, discountType: e.discountType, discountPct: e.pct, remarks: e.remarks, vitals: hasConsult() ? (e.vitals || {}) : {},
