@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HappyHearts">
 <script src="config.js"></script>
-<script src="census.js?v=20261221-1"></script><!-- change the v= number after each update so browsers load the new file -->
+<script src="census.js?v=20261228-1"></script><!-- change the v= number after each update so browsers load the new file -->
 <meta name="theme-color" content="#0b57c2">
 <style>
 :root{color-scheme:light;--bg:#f2f6fc;--card:#fff;--ink:#0d1626;--mute:#556075;--line:#dbe4f1;--pri:#0b57c2;--pri-ink:#fff;--acc:#0d1626;--ok:#17784e;--warn:#a35a00;--bad:#c8102e;--soft:#e5eefb}
@@ -120,6 +120,8 @@ details.more details.more{margin-top:6px;border-top:1px solid var(--line)}detail
 .usxr{margin-top:16px;padding:12px 14px;border:1.5px solid #93c5fd;background:#f5f9ff;border-radius:12px}.usxr-h{font-weight:800;color:#1e40af;margin-bottom:6px}
 .usxr-t .cz-r{color:#1e40af}.us-c{color:#1d4ed8}
 @media(max-width:700px){.kp3:has(.us){grid-template-columns:1fr 1fr}.kp3 .net.us{grid-column:1/-1;order:-1}}
+.recon .rm{color:#b91c1c}.recon .rp{color:#15803d}.recon .rhh{color:#15803d}.recon .rnet{background:#ecfdf3;border-radius:8px;padding:8px 10px!important;margin-top:4px}.recon .rus{color:#1e40af;margin-top:6px}
+.secnote{background:#fff7e6;border:1px solid #f5d38a;color:#7a4b00;border-radius:12px;padding:10px 12px;margin:0 0 14px;font-size:14px}
 </style>
 </head>
 <body>
@@ -316,9 +318,10 @@ const CZV=['entry','rec','cen','oth','pl','exp'];
 const TTL=()=>String(ST&&ST.user.title||'').toLowerCase();
 const allowed=v=>ST&&((v==='att'&&ST.user.role!=='admin')||false/* +1 counter removed: patients are counted from New patient entries */||(v==='dash'&&ST.user.role==='admin')||(v==='set'&&ST.user.role!=='employee')||(CZV.includes(v)&&!!window.CZ&&(
   /* Admin: all. Secretary: all except Summary and Settings. Radtech: New patient (procedures) + Patient list.
-     Medtech: Time In + Lab prices. RMT / Employee: Time In only. */
+     Medtech: Time In + Lab census. RMT / Employee: Time In only. */
   ((v==='entry'||v==='rec')&&(ST.user.role!=='employee'||TTL()==='radtech'))||
   ((v==='oth'||v==='cen'||v==='exp')&&ST.user.role!=='employee')||
+  (v==='cen'&&/^med ?tech/.test(TTL()))||   /* Medtech: Lab census (lab patients, tests, lab expenses) */
   false)));   /* Medtech, RMT, Employee: Time In only */
 const homeView=()=>ST&&ST.user.role==='admin'?'dash':'att';
 function show(v){
@@ -519,5 +522,6 @@ else if(saved)login(saved,true);
 else{showLogin();run('ping').catch(()=>{})}
 }
 </script>
+<script src="season.js?v=3" defer></script>
 </body>
 </html>
