@@ -131,6 +131,11 @@ details.more details.more{margin-top:6px;border-top:1px solid var(--line)}detail
 .rmbox h3{margin:0 0 6px}.rmbox .rl{display:block;font-size:13px;font-weight:700;color:#4a5468;margin:12px 0 5px}.rmbox input:not([type=checkbox]){width:100%}
 .rmk{display:flex;flex-wrap:wrap;gap:6px}.rmk button{border:1px solid #cfd8e8;background:#fff;border-radius:9px;padding:7px 10px;font-size:13px;cursor:pointer;width:auto;min-height:0}.rmk button.on{border-color:#1f5fd1;background:#e8f0ff;color:#1f5fd1;font-weight:700}
 .rmbox .ck{display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600;justify-content:flex-start}.rmbox .ck input{width:20px!important;height:20px;min-height:0!important;flex:0 0 auto;margin:0;padding:0}.rmacts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.rmacts .btn{width:auto}
+.pseg{display:flex;gap:6px}.pseg button{border:1px solid #cfd8e8;background:#fff;border-radius:9px;padding:6px 11px;font-size:13px;font-weight:600;cursor:pointer;width:auto;min-height:0}.pseg button.on{background:#1f5fd1;color:#fff;border-color:#1f5fd1}
+.pay{font-size:13.5px}.pay td,.pay th{padding:8px 6px}.ptag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap}.ptag.mo{background:#e2ecff;color:#1f4fb4}.ptag.dy{background:#e3f3e8;color:#17663a}.ptag.hr{background:#fff0d6;color:#9a5b00}
+.prate{border:1px dashed #b9c4d8;background:#fff;color:#0b57c2;border-radius:8px;font-size:13px;padding:3px 8px;font-weight:700;cursor:pointer;width:auto;min-height:0;white-space:nowrap}.prate.none{color:#b3261e;border-color:#f1b5b0}
+.padj{width:80px!important;min-height:0!important;padding:4px 8px!important;text-align:right;font-size:13px!important}.padj.bad{border-color:#b3261e}.padjn{display:block;width:110px!important;min-height:0!important;padding:3px 8px!important;font-size:11.5px!important;margin-top:3px;margin-left:auto}
+.pslip{border:0;background:none;color:#1f5fd1;font-weight:700;cursor:pointer;width:auto;min-height:0;padding:2px 4px}.pbad{color:#b3261e;font-weight:700}.pmute{color:#9aa3b5}.ptot{font-size:14.5px}.ptotr td{border-top:2px solid #111827}
 </style>
 </head>
 <body>
@@ -227,6 +232,12 @@ details.more details.more{margin-top:6px;border-top:1px solid var(--line)}detail
         <div style="max-width:200px;margin-top:10px"><label for="msum">Month</label><input type="month" id="msum"></div>
         <div id="msTable" style="margin-top:12px"><p class="hint">Loading…</p></div>
         <p class="hint">Days = days with a Time In. Hours count only days with both Time In and Time Out. Late, OT and UT use each person’s own hours. Radtech is on call, so no late, OT or UT.</p>
+      </details>
+      <details class="more" id="payBox"><summary>Payroll <span>(pay per cut-off, payslips)</span></summary>
+        <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap"><span class="hint" style="margin:0">Month: same as Monthly attendance above. Tap a rate to change it.</span>
+          <div class="pseg" id="paySeg"><button data-p="a" class="on">1–15</button><button data-p="b">16–end</button><button data-p="m">Whole month</button></div></div>
+        <div id="payTable" style="margin-top:10px"><p class="hint">Loading…</p></div>
+        <p class="hint"><b>Monthly</b>: half of the monthly rate per cut-off (hours shown to check). <b>Per day</b>: rate × days timed in, plus paid sick leave days. <b>Per hour</b>: rate × hours rendered (on call: Time In to Time Out). Sick leave is paid per day, up to 3 a year. OT is not paid; late and UT are not deducted. Use Adjustment if you decide to.</p>
       </details>
     </details>
     <details class="card more"><summary>Income details <span>(collections, misc, expenses, ultrasound / X-ray)</span></summary><div id="czDash" style="margin-top:10px"></div></details>
@@ -439,7 +450,7 @@ function renderDash(D){
     $('#sPres').textContent=pres;$('#sPresL').textContent='timed in';$('#sLate').textContent=late;$('#sPt').textContent=D.patients;
     $('#dTitle').textContent=D.date===ST.today?'Attendance today':'Attendance · '+fdate(D.date);$('#sPresL').textContent='of '+list.length+' staff';$('#sAbs').textContent=list.filter(x=>!x.in&&!x.oncall).length;
     const RK={'Absent':'ab','Sick leave':'sl','Emergency leave':'el','Vacation leave':'vl','Day off':'off','Forgot time out':'off','Other':'off'};
-    const remCell=r=>r.rem?`<span class="pill ${RK[r.rem.kind]||'off'}">${esc(r.rem.kind)}</span>${r.rem.kind==='Sick leave'?` <span class="slb${r.sl>(D.slMax||3)?' over':''}">${r.sl} of ${D.slMax||3} used</span>`:''}${r.rem.kind==='Emergency leave'&&r.rem.ut?' <span class="hint">counts UT</span>':''}${r.rem.note?` <span class="hint">${esc(r.rem.note)}</span>`:''} <button class="rmEd" data-rn="${esc(r.name)}">Edit</button>`:`<button class="rmAdd" data-rn="${esc(r.name)}">+ Remark</button>`;
+    const remCell=r=>r.rem?`<span class="pill ${RK[r.rem.kind]||'off'}">${esc(r.rem.kind)}</span>${r.rem.kind==='Sick leave'?` <span class="slb${r.sl>(D.slMax||3)?' over':''}">${r.sl} of ${D.slMax||3} used</span>`:''}${r.rem.kind==='Emergency leave'?' <span class="hint">counts as UT</span>':''}${r.rem.note?` <span class="hint">${esc(r.rem.note)}</span>`:''} <button class="rmEd" data-rn="${esc(r.name)}">Edit</button>`:`<button class="rmAdd" data-rn="${esc(r.name)}">+ Remark</button>`;
     $('#dTable').innerHTML=list.length?`<table class="stack att"><thead><tr><th>Staff</th><th class="n">In</th><th class="n">Out</th><th></th><th>Remarks</th></tr></thead><tbody>${list.map(r=>{const lm=(D.excused||r.oncall)?0:lateMin(r.in,r.start||D.start);
       const st=!r.in?(r.rem&&r.rem.kind!=='Other'&&r.rem.kind!=='Forgot time out'?`<span class="pill ${RK[r.rem.kind]||'off'}">${esc(r.rem.kind)}</span>`:'<span class="pill off">Not in</span>'):r.oncall?'<span class="pill ok">On call</span>':lm>0?`<span class="pill late">Late ${lm>=60?Math.floor(lm/60)+'h '+(lm%60)+'m':lm+' min'}</span>`:'<span class="pill ok">On time</span>';
       const setBy=r.rem&&r.rem.out&&r.out?'<div class="hint" style="margin:0;font-size:11px">set by Admin</div>':'';
@@ -448,6 +459,72 @@ function renderDash(D){
     LASTD=D;renderChart();
   }
 }
+/* ---------- payroll (Admin) ---------- */
+let PAYP='a',PAYD=null;const PAYC={};
+const pz=n=>'₱'+Number(n||0).toLocaleString('en-PH',{minimumFractionDigits:0,maximumFractionDigits:2});
+async function loadPay(){
+  if(!ST||ST.user.role!=='admin'||!$('#payBox').open)return;
+  const ym=$('#msum').value||ST.today.slice(0,7),k=ym+PAYP;
+  if(PAYC[k])renderPay(PAYC[k]);else $('#payTable').innerHTML='<p class="hint">Loading…</p>';
+  try{const R=await run('payroll',PIN,ym,PAYP);PAYC[k]=R;if((($('#msum').value||ST.today.slice(0,7))+PAYP)===k)renderPay(R)}catch(e){if(!PAYC[k])$('#payTable').innerHTML=`<p class="msg err">${esc(errMsg(e))}</p>`}
+}
+function renderPay(R){
+  PAYD=R;const T={basic:0,sl:0,adj:0,tot:0},PT={'Monthly':'mo','Per day':'dy','Per hour':'hr'},rt=r=>r.type==='Monthly'?Number(r.rate).toLocaleString('en-PH')+'/mo':r.type==='Per day'?Number(r.rate).toLocaleString('en-PH')+'/day':Number(r.rate).toLocaleString('en-PH')+'/hr';
+  const body=R.rows.map(r=>{if(r.total!=null){T.basic+=r.basic;T.sl+=r.slPay;T.adj+=r.adj;T.tot+=r.total}
+    const rate=r.type&&r.rate?`<button class="prate" data-pn="${esc(r.name)}" title="Tap to change">${esc(rt(r))}</button>`:`<button class="prate none" data-pn="${esc(r.name)}">Set rate</button>`;
+    return `<tr><td data-l="Staff"><b>${esc(r.name)}</b> <span class="hint">${esc(r.role)}${r.oncall?' · on call':''}</span></td>
+    <td data-l="Pay type">${r.type?`<span class="ptag ${PT[r.type]}">${esc(r.type)}</span>`:'<span class="hint">—</span>'}</td><td class="n" data-l="Rate">${rate}</td>
+    <td class="n" data-l="Days">${r.days}</td><td class="n" data-l="Hours">${r.hours.toFixed(1)}${r.type==='Monthly'&&r.sched!=null?`<div class="hint" style="margin:0;font-size:11px">of ${r.sched.toFixed(1)} sched.</div>`:''}</td>
+    <td class="n" data-l="Late">${r.oncall?'—':r.late?`<span class="${r.late>=3?'pbad':''}">${r.late}×</span>`:'0'}</td><td class="n" data-l="UT">${r.oncall?'—':r.ut?dur(r.ut):'—'}</td><td class="n pmute" data-l="OT">${r.oncall?'—':r.ot?dur(r.ot):'—'}</td>
+    <td class="n" data-l="Paid SL">${r.slPaid}${r.slUnpaid?` <span class="pbad" title="over 3 a year: not paid">+${r.slUnpaid} unpaid</span>`:''}</td>
+    <td class="n" data-l="Basic pay">${r.total!=null?pz(r.basic):'—'}</td><td class="n" data-l="SL pay">${r.type==='Monthly'?'<span class="pmute">incl.</span>':r.slPay?pz(r.slPay):'—'}</td>
+    <td class="n" data-l="Adjustment"><input class="padj" data-an="${esc(r.name)}" inputmode="decimal" value="${r.adj||''}" placeholder="0"><input class="padjn" data-ann="${esc(r.name)}" value="${esc(r.adjNote)}" placeholder="note"></td>
+    <td class="n" data-l="Total pay"><b class="ptot">${r.total!=null?pz(r.total):'—'}</b></td><td data-l="">${r.total!=null?`<button class="pslip" data-sn="${esc(r.name)}">Payslip</button>`:''}</td></tr>`}).join('');
+  $('#payTable').innerHTML=`<div class="hint" style="margin:0 0 6px">${esc(fdate(R.from))} – ${esc(fdate(R.to))}</div><table class="stack pay"><thead><tr><th>Staff</th><th>Pay type</th><th class="n">Rate</th><th class="n">Days</th><th class="n">Hours</th><th class="n">Late</th><th class="n">UT</th><th class="n">OT</th><th class="n">Paid SL</th><th class="n">Basic pay</th><th class="n">SL pay</th><th class="n">Adjustment</th><th class="n">Total pay</th><th></th></tr></thead><tbody>${body}
+    <tr class="ptotr"><td data-l=""><b>Total</b></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n" data-l="Basic pay"><b>${pz(T.basic)}</b></td><td class="n" data-l="SL pay"><b>${pz(T.sl)}</b></td><td class="n" data-l="Adjustment"><b>${pz(T.adj)}</b></td><td class="n" data-l="Total pay"><b class="ptot">${pz(T.tot)}</b></td><td></td></tr></tbody></table>`;
+  document.querySelectorAll('#payTable [data-pn]').forEach(b=>b.onclick=()=>payForm(R.rows.find(x=>x.name===b.getAttribute('data-pn')),R));
+  document.querySelectorAll('#payTable [data-sn]').forEach(b=>b.onclick=()=>paySlip(R.rows.find(x=>x.name===b.getAttribute('data-sn')),R));
+  const saveA=async name=>{const a=document.querySelector(`#payTable [data-an="${CSS.escape(name)}"]`),n=document.querySelector(`#payTable [data-ann="${CSS.escape(name)}"]`),v=Number(a.value||0);
+    if(!isFinite(v)){a.classList.add('bad');return}a.classList.remove('bad');const r=R.rows.find(x=>x.name===name);if(r.adj===v&&r.adjNote===n.value.trim())return;
+    r.adj=v;r.adjNote=n.value.trim();if(r.total!=null)r.total=Math.round((r.basic+r.slPay+v)*100)/100;
+    /* update only the totals (no redraw, so typing in the next box is not lost) */
+    const tr=a.closest('tr'),tc=tr&&tr.querySelector('.ptot');if(tc&&r.total!=null)tc.textContent=pz(r.total);
+    const live=R.rows.filter(x=>x.total!=null),ft=document.querySelectorAll('#payTable .ptotr b');
+    if(ft.length>=4){ft[3].textContent=pz(live.reduce((s,x)=>s+x.adj,0));ft[4]&&(ft[4].textContent=pz(live.reduce((s,x)=>s+x.total,0)))}
+    try{await run('saveAdj',PIN,R.key,name,v,r.adjNote)}catch(err){alert('Adjustment not saved: '+errMsg(err));delete PAYC[R.ym+R.part];loadPay()}};
+  document.querySelectorAll('#payTable [data-an]').forEach(i=>i.onchange=()=>saveA(i.getAttribute('data-an')));
+  document.querySelectorAll('#payTable [data-ann]').forEach(i=>i.onchange=()=>saveA(i.getAttribute('data-ann')));
+}
+function payForm(r,R){
+  if(!r)return;const w=document.createElement('div');w.className='rmback';let type=r.type||'';
+  w.innerHTML=`<div class="rmbox" role="dialog" aria-modal="true"><h3>Pay · ${esc(r.name)}</h3>
+  <label class="rl">Pay type</label><div class="rmk">${(R.types||['Monthly','Per day','Per hour']).map(t=>`<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+  <label class="rl" id="pRateL">Rate</label><input id="pRate" inputmode="decimal" value="${r.rate||''}" placeholder="e.g. 500">
+  <p class="msg" id="pMsg"></p><div class="rmacts"><button class="btn" id="pSave">Save</button><button class="btn ghost" id="pX">Cancel</button></div>
+  <p class="hint">Saved in the Staff sheet (columns Pay type, Rate).</p></div>`;
+  document.body.appendChild(w);
+  const sync=()=>{w.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-t')===type));w.querySelector('#pRateL').textContent=type==='Monthly'?'Rate per month':type==='Per day'?'Rate per day':type==='Per hour'?'Rate per hour':'Rate'};
+  w.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{type=b.getAttribute('data-t');sync()});sync();
+  const close=()=>w.remove();w.querySelector('#pX').onclick=close;w.onclick=e=>{if(e.target===w)close()};setTimeout(()=>w.querySelector('#pRate').focus(),50);
+  w.querySelector('#pSave').onclick=async e=>{const m=w.querySelector('#pMsg'),v=Number(w.querySelector('#pRate').value);
+    if(!type){m.className='msg err';m.textContent='Choose the pay type.';return}if(!(v>0)){m.className='msg err';m.textContent='Type the rate.';return}
+    e.target.disabled=true;try{await run('savePay',PIN,r.name,type,v);close();for(const k in PAYC)delete PAYC[k];loadPay()}catch(err){e.target.disabled=false;m.className='msg err';m.textContent=errMsg(err)}};
+}
+function paySlip(r,R){
+  const row=(a,b)=>`<tr><td>${a}</td><td style="text-align:right"><b>${b}</b></td></tr>`;
+  const basicL=r.type==='Monthly'?`Basic pay (${R.part==='m'?'monthly':'half of '+pz(r.rate)+' monthly'})`:r.type==='Per day'?`Basic pay (${r.days} days × ${pz(r.rate)})`:`Basic pay (${r.hours.toFixed(1)} hrs × ${pz(r.rate)})`;
+  const h=`<!doctype html><html><head><meta charset="utf-8"><title>Payslip ${esc(r.name)}</title><style>body{font-family:Arial,sans-serif;color:#111;margin:28px}.s{max-width:420px;border:1px solid #ccd;border-radius:10px;padding:18px 20px}h2{margin:0;font-size:17px}table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}td{padding:6px 0;border-bottom:1px dashed #dde}.t td{border:0;font-size:16px;padding-top:10px}.h{color:#667;font-size:12px}@media print{button{display:none}}</style></head><body><div class="s">
+  <h2>HappyHearts Medical and Diagnostics Center</h2><div class="h">Payslip · ${esc(fdate(R.from))} – ${esc(fdate(R.to))}</div>
+  <p style="margin:12px 0 0"><b>${esc(r.name)}</b> · ${esc(r.role)} · ${esc(r.type)} ${pz(r.rate)}${r.type==='Monthly'?' a month':r.type==='Per day'?' a day':' an hour'}</p>
+  <table>${row('Days worked',r.days)}${row('Hours rendered',r.hours.toFixed(1))}${row(basicL,pz(r.basic))}${r.slPaid?row(`Sick leave (${r.slPaid} day${r.slPaid>1?'s':''}, paid)`,r.type==='Monthly'?'included':pz(r.slPay)):''}${r.adj?row('Adjustment'+(r.adjNote?' · '+esc(r.adjNote):''),(r.adj<0?'−':'+')+pz(Math.abs(r.adj))):''}
+  <tr class="t"><td><b>Total pay</b></td><td style="text-align:right"><b>${pz(r.total)}</b></td></tr></table>
+  <p class="h">Late ${r.oncall?'—':r.late+'×'} · UT ${r.oncall||!r.ut?'—':dur(r.ut)} · OT ${r.oncall||!r.ot?'—':dur(r.ot)+' (not paid)'}</p>
+  <div style="display:flex;justify-content:space-between;margin-top:30px" class="h"><span>Received by: ________________</span><span>Date: ________</span></div></div>
+  <p><button onclick="print()">Print</button></p></body></html>`;
+  const x=window.open('','_blank');if(!x){alert('Allow pop-ups to open the payslip.');return}x.document.write(h);x.document.close();
+}
+document.getElementById('payBox').addEventListener('toggle',()=>{if($('#payBox').open)loadPay()});
+document.querySelectorAll('#paySeg [data-p]').forEach(b=>b.onclick=()=>{PAYP=b.getAttribute('data-p');document.querySelectorAll('#paySeg [data-p]').forEach(x=>x.classList.toggle('on',x===b));loadPay()});
 /* attendance remark (Admin): absent, leaves, forgot time out */
 function remForm(D,r){
   if(!r)return;const R=r.rem||{},kinds=D.kinds||['Absent','Sick leave','Emergency leave','Vacation leave','Day off','Forgot time out','Other'];
@@ -455,7 +532,7 @@ function remForm(D,r){
   w.innerHTML=`<div class="rmbox" role="dialog" aria-modal="true"><h3>Remark · ${esc(r.name)} · ${esc(fdate(D.date))}</h3>
   <label class="rl">What happened?</label><div class="rmk">${kinds.map(k=>`<button type="button" data-k="${esc(k)}" class="${R.kind===k?'on':''}">${esc(k)}</button>`).join('')}</div>
   <div id="rmOutW"><label class="rl">Time ${esc(r.name)} left <span class="hint">(fills a missing Time Out)</span></label><input type="time" id="rmOut" value="${esc(R.out||'')}"></div>
-  <label class="ck" id="rmUtW"><input type="checkbox" id="rmUt"${R.ut?' checked':''}> Count as undertime</label>
+  <div class="hint" id="rmUtW">Emergency leave counts as undertime.</div><input type="hidden" id="rmUt" value="1">
   <div id="rmSlW" class="hint"></div>
   <label class="rl">Note</label><input id="rmNote" maxlength="200" value="${esc(R.note||'')}" placeholder="e.g. fever, family emergency">
   <p class="msg" id="rmMsg"></p>
@@ -468,10 +545,19 @@ function remForm(D,r){
     w.querySelector('#rmSlW').innerHTML=kind==='Sick leave'?(used>mx?`<span style="color:#b3261e;font-weight:700">Sick leave ${used} of ${mx} this year: over the limit.</span>`:`Sick leave ${used} of ${mx} this year.`):'';};
   w.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{kind=b.getAttribute('data-k');sync()});sync();
   const close=()=>w.remove();w.querySelector('#rmX').onclick=close;w.onclick=e=>{if(e.target===w)close()};
-  const done=()=>{close();fresh();loadDash();for(const k in MS)delete MS[k];loadSummary()};
+  /* FAST: the table changes at once; the sheet is saved in the background, then the numbers are refreshed */
   w.querySelector('#rmSave').onclick=async e=>{const m=w.querySelector('#rmMsg');if(!kind){m.className='msg err';m.textContent='Choose what happened.';return}
-    e.target.disabled=true;try{await run('saveRemark',PIN,D.date,r.name,kind,w.querySelector('#rmOut').value,w.querySelector('#rmUt').checked,w.querySelector('#rmNote').value);done()}catch(err){e.target.disabled=false;m.className='msg err';m.textContent=errMsg(err)}};
-  const del=w.querySelector('#rmDel');if(del)del.onclick=async()=>{try{await run('removeRemark',PIN,D.date,r.name);done()}catch(err){const m=w.querySelector('#rmMsg');m.className='msg err';m.textContent=errMsg(err)}};
+    const out=w.querySelector('#rmOut').value,showOut=(kind==='Emergency leave'||kind==='Forgot time out'||kind==='Other')?out:'',note=w.querySelector('#rmNote').value.trim();
+    if(kind==='Forgot time out'&&!out){m.className='msg err';m.textContent='Type the time the staff left.';return}
+    const old={rem:r.rem,out:r.out,sl:r.sl};
+    if(old.rem?.kind!=='Sick leave'&&kind==='Sick leave')r.sl++;else if(old.rem?.kind==='Sick leave'&&kind!=='Sick leave')r.sl--;
+    r.rem={kind,out:showOut,ut:kind==='Emergency leave',note,by:''};
+    if(showOut&&r.in&&(!r.out||(old.rem&&old.rem.out))){const t=new Date(D.date+'T'+showOut+':00+08:00').getTime();if(t>r.in)r.out=t}
+    close();renderDash(D);
+    try{await run('saveRemark',PIN,D.date,r.name,kind,showOut,true,note);fresh();for(const k in MS)delete MS[k];loadDash();loadSummary()}
+    catch(err){Object.assign(r,old);renderDash(D);alert('Remark not saved: '+errMsg(err))}};
+  const del=w.querySelector('#rmDel');if(del)del.onclick=async()=>{const old={rem:r.rem,sl:r.sl};if(r.rem&&r.rem.kind==='Sick leave')r.sl--;r.rem=null;close();renderDash(D);
+    try{await run('removeRemark',PIN,D.date,r.name);fresh();for(const k in MS)delete MS[k];loadDash();loadSummary()}catch(err){Object.assign(r,old);renderDash(D);alert('Not removed: '+errMsg(err))}};
 }
 let LASTD=null,chartMode='day';
 function bars(vals,labels,live){
@@ -516,7 +602,7 @@ function renderSummary(R){
   const rows=R.rows.slice().sort((a,b)=>b.days-a.days||a.name.localeCompare(b.name));
   $('#msTable').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Name</th><th class="n">Days</th><th class="n">Late</th><th class="n">OT</th><th class="n">UT</th><th class="n">SL</th><th class="n">EL</th><th class="n">VL</th><th class="n">Absent</th><th class="n">Sick leave left</th><th class="n">Total rendered hrs</th></tr></thead><tbody>${rows.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b> <span class="hint">${esc(r.role)}</span></td><td class="n" data-l="Days"><b>${r.days}</b></td><td class="n" data-l="Late">${r.oncall?'—':r.late?r.late+'×':'0'}</td><td class="n" data-l="OT">${r.oncall?'—':r.ot?dur(r.ot):'—'}</td><td class="n" data-l="UT">${r.oncall?'—':r.ut?dur(r.ut):'—'}</td><td class="n" data-l="SL">${r.sl||0}</td><td class="n" data-l="EL">${r.el||0}</td><td class="n" data-l="VL">${r.vl||0}</td><td class="n" data-l="Absent">${r.absent||0}</td><td class="n" data-l="Sick leave left"><span class="slb${(r.slLeft??3)<0?' over':''}">${(r.slLeft??3)<0?'over by '+(-(r.slLeft)):(r.slLeft??3)+' of '+(R.slMax||3)}</span></td><td class="n" data-l="Rendered hrs"><b>${r.hours.toFixed(1)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="hint">No staff yet.</p>';
 }
-$('#msum').addEventListener('change',loadSummary);
+$('#msum').addEventListener('change',()=>{loadSummary();loadPay()});
 $('#bWeek').onclick=()=>{chartMode='week';renderChart()};$('#bMon').onclick=()=>{chartMode='month';renderChart()};
 $('#sel').addEventListener('change',loadDash);$('#yr').addEventListener('change',loadDash);$('#bRefresh').onclick=loadDash;
 const fresh=()=>{for(const k in DASH)DASH[k]._t=0};
