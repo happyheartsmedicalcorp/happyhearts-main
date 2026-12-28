@@ -466,7 +466,7 @@ async function loadPay(){
   if(!ST||ST.user.role!=='admin'||!$('#payBox').open)return;
   const ym=$('#msum').value||ST.today.slice(0,7),k=ym+PAYP;
   if(PAYC[k])renderPay(PAYC[k]);else $('#payTable').innerHTML='<p class="hint">Loading…</p>';
-  try{const R=await run('payroll',PIN,ym,PAYP);PAYC[k]=R;if((($('#msum').value||ST.today.slice(0,7))+PAYP)===k)renderPay(R)}catch(e){if(!PAYC[k])$('#payTable').innerHTML=`<p class="msg err">${esc(errMsg(e))}</p>`}
+  try{const R=await run('hhPayroll',PIN,ym,PAYP);PAYC[k]=R;if((($('#msum').value||ST.today.slice(0,7))+PAYP)===k)renderPay(R)}catch(e){if(!PAYC[k])$('#payTable').innerHTML=`<p class="msg err">${esc(errMsg(e))}</p>`}
 }
 function renderPay(R){
   PAYD=R;const T={basic:0,sl:0,adj:0,tot:0},PT={'Monthly':'mo','Per day':'dy','Per hour':'hr'},rt=r=>r.type==='Monthly'?Number(r.rate).toLocaleString('en-PH')+'/mo':r.type==='Per day'?Number(r.rate).toLocaleString('en-PH')+'/day':Number(r.rate).toLocaleString('en-PH')+'/hr';
@@ -491,7 +491,7 @@ function renderPay(R){
     const tr=a.closest('tr'),tc=tr&&tr.querySelector('.ptot');if(tc&&r.total!=null)tc.textContent=pz(r.total);
     const live=R.rows.filter(x=>x.total!=null),ft=document.querySelectorAll('#payTable .ptotr b');
     if(ft.length>=4){ft[3].textContent=pz(live.reduce((s,x)=>s+x.adj,0));ft[4]&&(ft[4].textContent=pz(live.reduce((s,x)=>s+x.total,0)))}
-    try{await run('saveAdj',PIN,R.key,name,v,r.adjNote)}catch(err){alert('Adjustment not saved: '+errMsg(err));delete PAYC[R.ym+R.part];loadPay()}};
+    try{await run('hhSaveAdj',PIN,R.key,name,v,r.adjNote)}catch(err){alert('Adjustment not saved: '+errMsg(err));delete PAYC[R.ym+R.part];loadPay()}};
   document.querySelectorAll('#payTable [data-an]').forEach(i=>i.onchange=()=>saveA(i.getAttribute('data-an')));
   document.querySelectorAll('#payTable [data-ann]').forEach(i=>i.onchange=()=>saveA(i.getAttribute('data-ann')));
 }
@@ -508,7 +508,7 @@ function payForm(r,R){
   const close=()=>w.remove();w.querySelector('#pX').onclick=close;w.onclick=e=>{if(e.target===w)close()};setTimeout(()=>w.querySelector('#pRate').focus(),50);
   w.querySelector('#pSave').onclick=async e=>{const m=w.querySelector('#pMsg'),v=Number(w.querySelector('#pRate').value);
     if(!type){m.className='msg err';m.textContent='Choose the pay type.';return}if(!(v>0)){m.className='msg err';m.textContent='Type the rate.';return}
-    e.target.disabled=true;try{await run('savePay',PIN,r.name,type,v);close();for(const k in PAYC)delete PAYC[k];loadPay()}catch(err){e.target.disabled=false;m.className='msg err';m.textContent=errMsg(err)}};
+    e.target.disabled=true;try{await run('hhSavePay',PIN,r.name,type,v);close();for(const k in PAYC)delete PAYC[k];loadPay()}catch(err){e.target.disabled=false;m.className='msg err';m.textContent=errMsg(err)}};
 }
 function paySlip(r,R){
   const row=(a,b)=>`<tr><td>${a}</td><td style="text-align:right"><b>${b}</b></td></tr>`;
