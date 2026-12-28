@@ -224,21 +224,17 @@ details.more details.more{margin-top:6px;border-top:1px solid var(--line)}detail
       <div class="seg" role="group" aria-label="Chart view"><button type="button" id="bDay" aria-pressed="true">By day</button><button type="button" id="bWeek" aria-pressed="false">By week</button><button type="button" id="bMon" aria-pressed="false">By month</button></div>
       <div class="chart" id="ychart"></div><div class="mlab" id="ylab"></div>
     </div>
-    <details class="card more" id="attBox"><summary>Attendance <span>(time in / out, late, monthly)</span></summary>
+    <details class="card more" id="attBox"><summary>Attendance <span>(time in / out, late, remarks)</span></summary>
       <div class="row" style="justify-content:space-between;align-items:end;margin-top:6px"><h2 id="dTitle" style="margin:0;flex:2 1 220px;font-size:16px">Attendance</h2><div style="flex:0 1 190px"><label for="sel">Date</label><input type="date" id="sel"></div><button class="btn ghost" id="bRefresh" style="flex:0 0 auto;width:auto">↻</button></div>
       <div id="dTable" style="margin-top:10px"></div>
       <div class="row" style="margin-top:8px"><button class="btn ghost" id="bExcuse" style="width:auto;min-height:36px;padding:6px 12px;font-size:14px">Don’t count late for this day</button><span class="msg" id="exmsg"></span></div>
-      <details class="more"><summary>Monthly attendance <span>(days, late, OT, UT, hours)</span></summary>
-        <div style="max-width:200px;margin-top:10px"><label for="msum">Month</label><input type="month" id="msum"></div>
-        <div id="msTable" style="margin-top:12px"><p class="hint">Loading…</p></div>
-        <p class="hint">Days = days with a Time In. Hours count only days with both Time In and Time Out. Late, OT and UT use each person’s own hours. Radtech is on call, so no late, OT or UT.</p>
-      </details>
-      <details class="more" id="payBox"><summary>Payroll <span>(pay per cut-off, payslips)</span></summary>
-        <div class="row" style="justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap"><span class="hint" style="margin:0">Month: same as Monthly attendance above. Tap a rate to change it.</span>
-          <div class="pseg" id="paySeg"><button data-p="a" class="on">1–15</button><button data-p="b">16–end</button><button data-p="m">Whole month</button></div></div>
-        <div id="payTable" style="margin-top:10px"><p class="hint">Loading…</p></div>
-        <p class="hint"><b>Monthly</b>: half of the monthly rate per cut-off (hours shown to check). <b>Per day</b>: rate × days timed in, plus paid sick leave days. <b>Per hour</b>: rate × hours rendered (on call: Time In to Time Out). Sick leave is paid per day, up to 3 a year. OT is not paid; late and UT are not deducted. Use Adjustment if you decide to.</p>
-      </details>
+    </details>
+    <details class="card more" id="payBox"><summary>Payroll <span>(hours, leaves, pay per cut-off, payslips)</span></summary>
+      <div class="row" style="justify-content:space-between;align-items:end;margin-top:10px;gap:8px;flex-wrap:wrap">
+        <div style="flex:0 1 200px"><label for="pmon">Month</label><input type="month" id="pmon"></div>
+        <div class="pseg" id="paySeg"><button data-p="a" class="on">1–15</button><button data-p="b">16–end</button><button data-p="m">Whole month</button></div></div>
+      <div id="payTable" style="margin-top:10px"><p class="hint">Loading…</p></div>
+      <p class="hint">Tap a rate to change it. <b>Monthly</b>: half of the monthly rate per cut-off (hours shown to check). <b>Per day</b>: rate × days timed in, plus paid sick leave days. <b>Per hour</b>: rate × hours rendered (on call: Time In to Time Out). Sick leave is paid per day, up to 3 a year. OT is not paid; late and UT are not deducted. Use Adjustment if you decide to.</p>
     </details>
     <details class="card more"><summary>Income details <span>(collections, misc, expenses, ultrasound / X-ray)</span></summary><div id="czDash" style="margin-top:10px"></div></details>
   </section>
@@ -464,9 +460,10 @@ let PAYP='a',PAYD=null;const PAYC={};
 const pz=n=>'₱'+Number(n||0).toLocaleString('en-PH',{minimumFractionDigits:0,maximumFractionDigits:2});
 async function loadPay(){
   if(!ST||ST.user.role!=='admin'||!$('#payBox').open)return;
-  const ym=$('#msum').value||ST.today.slice(0,7),k=ym+PAYP;
+  if(!$('#pmon').value)$('#pmon').value=ST.today.slice(0,7);
+  const ym=$('#pmon').value,k=ym+PAYP;
   if(PAYC[k])renderPay(PAYC[k]);else $('#payTable').innerHTML='<p class="hint">Loading…</p>';
-  try{const R=await run('hhPayroll',PIN,ym,PAYP);PAYC[k]=R;if((($('#msum').value||ST.today.slice(0,7))+PAYP)===k)renderPay(R)}catch(e){if(!PAYC[k])$('#payTable').innerHTML=`<p class="msg err">${esc(errMsg(e))}</p>`}
+  try{const R=await run('hhPayroll',PIN,ym,PAYP);PAYC[k]=R;if(($('#pmon').value+PAYP)===k)renderPay(R)}catch(e){if(!PAYC[k])$('#payTable').innerHTML=`<p class="msg err">${esc(errMsg(e))}</p>`}
 }
 function renderPay(R){
   PAYD=R;const T={basic:0,sl:0,adj:0,tot:0},PT={'Monthly':'mo','Per day':'dy','Per hour':'hr'},rt=r=>r.type==='Monthly'?Number(r.rate).toLocaleString('en-PH')+'/mo':r.type==='Per day'?Number(r.rate).toLocaleString('en-PH')+'/day':Number(r.rate).toLocaleString('en-PH')+'/hr';
@@ -476,12 +473,13 @@ function renderPay(R){
     <td data-l="Pay type">${r.type?`<span class="ptag ${PT[r.type]}">${esc(r.type)}</span>`:'<span class="hint">—</span>'}</td><td class="n" data-l="Rate">${rate}</td>
     <td class="n" data-l="Days">${r.days}</td><td class="n" data-l="Hours">${r.hours.toFixed(1)}${r.type==='Monthly'&&r.sched!=null?`<div class="hint" style="margin:0;font-size:11px">of ${r.sched.toFixed(1)} sched.</div>`:''}</td>
     <td class="n" data-l="Late">${r.oncall?'—':r.late?`<span class="${r.late>=3?'pbad':''}">${r.late}×</span>`:'0'}</td><td class="n" data-l="UT">${r.oncall?'—':r.ut?dur(r.ut):'—'}</td><td class="n pmute" data-l="OT">${r.oncall?'—':r.ot?dur(r.ot):'—'}</td>
+    <td class="n" data-l="Leaves">${[r.sl?'SL '+r.sl:'',r.el?'EL '+r.el:'',r.vl?'VL '+r.vl:'',r.absent?`<span class="pbad">Absent ${r.absent}</span>`:''].filter(Boolean).join(' · ')||'—'}<div class="hint" style="margin:0;font-size:11px;white-space:nowrap">SL left <span class="${r.slLeft<0?'pbad':''}">${r.slLeft<0?'over by '+(-r.slLeft):r.slLeft+' of '+(R.slMax||3)}</span></div></td>
     <td class="n" data-l="Paid SL">${r.slPaid}${r.slUnpaid?` <span class="pbad" title="over 3 a year: not paid">+${r.slUnpaid} unpaid</span>`:''}</td>
     <td class="n" data-l="Basic pay">${r.total!=null?pz(r.basic):'—'}</td><td class="n" data-l="SL pay">${r.type==='Monthly'?'<span class="pmute">incl.</span>':r.slPay?pz(r.slPay):'—'}</td>
     <td class="n" data-l="Adjustment"><input class="padj" data-an="${esc(r.name)}" inputmode="decimal" value="${r.adj||''}" placeholder="0"><input class="padjn" data-ann="${esc(r.name)}" value="${esc(r.adjNote)}" placeholder="note"></td>
     <td class="n" data-l="Total pay"><b class="ptot">${r.total!=null?pz(r.total):'—'}</b></td><td data-l="">${r.total!=null?`<button class="pslip" data-sn="${esc(r.name)}">Payslip</button>`:''}</td></tr>`}).join('');
-  $('#payTable').innerHTML=`<div class="hint" style="margin:0 0 6px">${esc(fdate(R.from))} – ${esc(fdate(R.to))}</div><table class="stack pay"><thead><tr><th>Staff</th><th>Pay type</th><th class="n">Rate</th><th class="n">Days</th><th class="n">Hours</th><th class="n">Late</th><th class="n">UT</th><th class="n">OT</th><th class="n">Paid SL</th><th class="n">Basic pay</th><th class="n">SL pay</th><th class="n">Adjustment</th><th class="n">Total pay</th><th></th></tr></thead><tbody>${body}
-    <tr class="ptotr"><td data-l=""><b>Total</b></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n" data-l="Basic pay"><b>${pz(T.basic)}</b></td><td class="n" data-l="SL pay"><b>${pz(T.sl)}</b></td><td class="n" data-l="Adjustment"><b>${pz(T.adj)}</b></td><td class="n" data-l="Total pay"><b class="ptot">${pz(T.tot)}</b></td><td></td></tr></tbody></table>`;
+  $('#payTable').innerHTML=`<div class="hint" style="margin:0 0 6px">${esc(fdate(R.from))} – ${esc(fdate(R.to))}</div><table class="stack pay"><thead><tr><th>Staff</th><th>Pay type</th><th class="n">Rate</th><th class="n">Days</th><th class="n">Hours</th><th class="n">Late</th><th class="n">UT</th><th class="n">OT</th><th class="n">Leaves</th><th class="n">Paid SL</th><th class="n">Basic pay</th><th class="n">SL pay</th><th class="n">Adjustment</th><th class="n">Total pay</th><th></th></tr></thead><tbody>${body}
+    <tr class="ptotr"><td data-l=""><b>Total</b></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n" data-l="Basic pay"><b>${pz(T.basic)}</b></td><td class="n" data-l="SL pay"><b>${pz(T.sl)}</b></td><td class="n" data-l="Adjustment"><b>${pz(T.adj)}</b></td><td class="n" data-l="Total pay"><b class="ptot">${pz(T.tot)}</b></td><td></td></tr></tbody></table>`;
   document.querySelectorAll('#payTable [data-pn]').forEach(b=>b.onclick=()=>payForm(R.rows.find(x=>x.name===b.getAttribute('data-pn')),R));
   document.querySelectorAll('#payTable [data-sn]').forEach(b=>b.onclick=()=>paySlip(R.rows.find(x=>x.name===b.getAttribute('data-sn')),R));
   const saveA=async name=>{const a=document.querySelector(`#payTable [data-an="${CSS.escape(name)}"]`),n=document.querySelector(`#payTable [data-ann="${CSS.escape(name)}"]`),v=Number(a.value||0);
@@ -554,10 +552,10 @@ function remForm(D,r){
     r.rem={kind,out:showOut,ut:kind==='Emergency leave',note,by:''};
     if(showOut&&r.in&&(!r.out||(old.rem&&old.rem.out))){const t=new Date(D.date+'T'+showOut+':00+08:00').getTime();if(t>r.in)r.out=t}
     close();renderDash(D);
-    try{await run('saveRemark',PIN,D.date,r.name,kind,showOut,true,note);fresh();for(const k in MS)delete MS[k];loadDash();loadSummary()}
+    try{await run('saveRemark',PIN,D.date,r.name,kind,showOut,true,note);fresh();for(const k in PAYC)delete PAYC[k];loadDash();loadPay()}
     catch(err){Object.assign(r,old);renderDash(D);alert('Remark not saved: '+errMsg(err))}};
   const del=w.querySelector('#rmDel');if(del)del.onclick=async()=>{const old={rem:r.rem,sl:r.sl};if(r.rem&&r.rem.kind==='Sick leave')r.sl--;r.rem=null;close();renderDash(D);
-    try{await run('removeRemark',PIN,D.date,r.name);fresh();for(const k in MS)delete MS[k];loadDash();loadSummary()}catch(err){Object.assign(r,old);renderDash(D);alert('Not removed: '+errMsg(err))}};
+    try{await run('removeRemark',PIN,D.date,r.name);fresh();for(const k in PAYC)delete PAYC[k];loadDash();loadPay()}catch(err){Object.assign(r,old);renderDash(D);alert('Not removed: '+errMsg(err))}};
 }
 let LASTD=null,chartMode='day';
 function bars(vals,labels,live){
@@ -594,6 +592,7 @@ function renderChart(){
 }
 $('#bDay').onclick=()=>{chartMode='day';renderChart()};let MS={};
 async function loadSummary(){
+  if(!$('#msum'))return;   /* Monthly attendance was moved into Payroll */
   if(!ST||ST.user.role!=='admin')return;const ym=$('#msum').value||ST.today.slice(0,7);if(!$('#msum').value)$('#msum').value=ym;
   if(MS[ym])renderSummary(MS[ym]);
   try{const R=await run('monthSummary',PIN,ym);MS[ym]=R;if(($('#msum').value||ym)===ym)renderSummary(R)}catch(e){if(!MS[ym])$('#msTable').innerHTML=`<p class="msg err">${esc(errMsg(e))}</p>`}
@@ -602,7 +601,7 @@ function renderSummary(R){
   const rows=R.rows.slice().sort((a,b)=>b.days-a.days||a.name.localeCompare(b.name));
   $('#msTable').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Name</th><th class="n">Days</th><th class="n">Late</th><th class="n">OT</th><th class="n">UT</th><th class="n">SL</th><th class="n">EL</th><th class="n">VL</th><th class="n">Absent</th><th class="n">Sick leave left</th><th class="n">Total rendered hrs</th></tr></thead><tbody>${rows.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b> <span class="hint">${esc(r.role)}</span></td><td class="n" data-l="Days"><b>${r.days}</b></td><td class="n" data-l="Late">${r.oncall?'—':r.late?r.late+'×':'0'}</td><td class="n" data-l="OT">${r.oncall?'—':r.ot?dur(r.ot):'—'}</td><td class="n" data-l="UT">${r.oncall?'—':r.ut?dur(r.ut):'—'}</td><td class="n" data-l="SL">${r.sl||0}</td><td class="n" data-l="EL">${r.el||0}</td><td class="n" data-l="VL">${r.vl||0}</td><td class="n" data-l="Absent">${r.absent||0}</td><td class="n" data-l="Sick leave left"><span class="slb${(r.slLeft??3)<0?' over':''}">${(r.slLeft??3)<0?'over by '+(-(r.slLeft)):(r.slLeft??3)+' of '+(R.slMax||3)}</span></td><td class="n" data-l="Rendered hrs"><b>${r.hours.toFixed(1)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="hint">No staff yet.</p>';
 }
-$('#msum').addEventListener('change',()=>{loadSummary();loadPay()});
+$('#pmon').addEventListener('change',loadPay);
 $('#bWeek').onclick=()=>{chartMode='week';renderChart()};$('#bMon').onclick=()=>{chartMode='month';renderChart()};
 $('#sel').addEventListener('change',loadDash);$('#yr').addEventListener('change',loadDash);$('#bRefresh').onclick=loadDash;
 const fresh=()=>{for(const k in DASH)DASH[k]._t=0};
