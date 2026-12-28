@@ -262,7 +262,7 @@
         '<div class="card"><h2>' + (e.id ? 'Edit record' : e.addTo ? 'New tests for ' + esc(e.addTo.nos) : 'New entry') + (e.id ? '<span class="tag warn">Editing</span>' : '') + '</h2>' +
           '<div><div><label>Date of visit <span style="font-weight:400">(change for late entries)</span></label><input type="date" id="eDate" value="' + esc(e.date) + '" max="' + esc(B.today) + '"></div>' +
           '</div><div id="eNums"></div>' +
-          (e.emrDraft ? '<p class="warn" style="margin-top:8px"><b>From the clinic EMR:</b> lab / imaging request' + (e.emrDoctor ? ' by ' + esc(e.emrDoctor) : '') + '. Check the discount and the amount, then Save entry.' + (e.emrMissing && e.emrMissing.length ? '<br>Not found in the price list, add them yourself: <b>' + esc(e.emrMissing.join(', ')) + '</b>' : '') + '</p>' : '') +
+          (e.emrDraft ? '<p class="warn" style="margin-top:8px"><b>From the clinic EMR:</b> ' + (e.emrConsult ? 'consultation' : 'lab / imaging request') + (e.emrDoctor ? ' by ' + esc(e.emrDoctor) : '') + '. Check the discount and the amount, then Save entry.' + (e.emrMissing && e.emrMissing.length ? '<br>Not found in the price list, add them yourself: <b>' + esc(e.emrMissing.join(', ')) + '</b>' : '') + '</p>' : '') +
           (e.date < B.today ? '<p class="warn" style="margin-top:8px">Late entry for ' + esc(nd(e.date)) + '. It will be counted on that date.</p>' : '') +
           '<div class="sug"><label>Patient name (Last, First)</label><input id="ePat" autocomplete="off" value="' + esc(e.patient) + '" placeholder="e.g. Dela Cruz, Juan"><div id="eSug"></div></div>' +
           '<div class="grid3"><div><label>Birthday</label><input type="date" id="eBday" value="' + esc(e.birthday) + '" min="1900-01-01" max="' + esc(B.today) + '"></div>' +
@@ -380,7 +380,7 @@
       drBadge(list.length);
       box.innerHTML = '<div class="card" style="border:2px solid #b7791f;background:#fffaf0;' + (list.length ? '' : 'padding:10px 16px') + '"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">From the clinic EMR' + (list.length ? ' <span class="tag warn">' + list.length + ' waiting</span>' : ' <span class="hint" style="margin:0;font-weight:400">· none waiting</span>') + '</h2><button type="button" class="btn ghost" id="drNow" style="width:auto;min-height:36px;padding:6px 12px;white-space:nowrap;flex:none">↻ Check now</button></div>' +
         list.map(function (d, i) { return '<div class="drrow">' +
-          '<div><b>' + esc(d.patient) + '</b> <span class="hint" style="margin:0">' + esc(d.no) + (d.date !== B.today ? ' · ' + esc(nd(d.date)) : '') + '</span>' + (d.addTo ? ' <span class="tag" style="background:#e5eefb;color:#0b57c2">Add to ' + esc(d.addTo.procNo || d.addTo.labNo || d.addTo.consultNo) + '</span>' : '') + '<br><span class="hint" style="margin:0">' + esc(d.tests.join(', ')) + (d.doctor ? ' · ' + esc(d.doctor) : '') + (d.note ? ' · <i>' + esc(d.note) + '</i>' : '') + '</span></div>' +
+          '<div><b>' + esc(d.patient) + '</b> <span class="hint" style="margin:0">' + esc(d.no) + (d.date !== B.today ? ' · ' + esc(nd(d.date)) : '') + '</span>' + (d.addTo ? ' <span class="tag" style="background:#e5eefb;color:#0b57c2">Add to ' + esc(d.addTo.procNo || d.addTo.labNo || d.addTo.consultNo) + '</span>' : '') + (d.consult ? ' <span class="tag" style="background:#e5eefb;color:#0b57c2">Consult</span>' : '') + '<br><span class="hint" style="margin:0">' + esc((d.consult ? [d.consult === 'custom' ? 'Custom consultation' : 'Consultation'] : []).concat(d.tests).join(', ')) + (d.doctor ? ' · ' + esc(d.doctor) : '') + (d.note ? ' · <i>' + esc(d.note) + '</i>' : '') + '</span></div>' +
           (E && E.emrDraft === d.id ? '<div class="drbtn"><span class="tag" style="background:#e6f4ea;color:#137333;white-space:nowrap">✓ In the form below · Save entry to finish</span></div></div>' :
           '<div class="drbtn"><button type="button" class="btn" data-dr="' + i + '">Use</button><button type="button" class="btn ghost" data-drx="' + i + '" title="Remove from this list">✕</button></div></div>'); }).join('') + '</div>';
       $('#drNow', box).onclick = function () { this.textContent = 'Checking…'; drafts(true); };
@@ -402,11 +402,20 @@
     e.addTo = a; e.separate = false;
     if (a) { e.nos = blankNos(); NOS.forEach(function (n) { if (a[n[0]]) e.nos[n[0]] = { v: a[n[0]], auto: false, fixed: true }; }); e.discountType = a.discountType && B.discounts.indexOf(a.discountType) >= 0 ? a.discountType : e.discountType; }
   }
+  /* the EMR doctor's name, as spelled in Main's doctors list (Settings › Price list › Consultation), so the PF report stays together */
+  function docMatch(n) {
+    var k = function (x) { return String(x || '').split(',')[0].toLowerCase().replace(/^\s*dra?\.?\s+/, '').replace(/[^a-z]/g, ''); }, want = k(n);
+    var docs = (B.names && B.names.doctors) || [], hit = docs.filter(function (x) { return k(x) === want; })[0];
+    if (!hit && want.length > 3) hit = docs.filter(function (x) { var y = k(x); return y && (y.indexOf(want) >= 0 || want.indexOf(y) >= 0); })[0];
+    return hit || '';   /* not in the list: reception picks the doctor */
+  }
   function useDraft(d) {
     E = blank(); var e = E;
+    e.email = '';
     e.patient = d.patient; e.birthday = d.birthday || ''; e.sex = d.sex || ''; e.address = d.address || ''; e.date = d.date && d.date <= B.today ? d.date : B.today;
     if (d.no) e.nos.labNo = { v: d.no, auto: false, fixed: true };
-    e.remarks = 'Request from EMR' + (d.doctor ? ' · ' + d.doctor : '') + (d.note ? ' · ' + d.note : ''); e.emrDraft = d.id; e.emrDoctor = d.doctor; e.emrMissing = []; e.labVisitId = d.labVisitId || '';
+    if (d.contact) e.contact = d.contact; if (d.email) e.email = d.email;
+    e.remarks = (d.consult ? 'From EMR' : 'Request from EMR') + (d.doctor ? ' · ' + d.doctor : '') + (d.note ? ' · ' + d.note : ''); e.emrDraft = d.id; e.emrDoctor = d.doctor; e.emrMissing = []; e.labVisitId = d.labVisitId || '';
     if (d.addTo) addToSet(e, d.addTo);
     e.tab = 'Lab'; viewEntry();
     var t0 = toast; toast = function () {};
@@ -416,9 +425,14 @@
       var p = x.id ? B.prices.filter(function (q) { return q.id === x.id && q.active; })[0] : null; if (!p) p = matchTest(x.name);
       if (p) { if (!e.lines.some(function (l) { return l.item === p.name; })) add(p.id); } else e.emrMissing.push(x.name); }); }
     finally { toast = t0; }
+    var docName = d.consult ? docMatch(d.doctor) : '';
+    if (d.consult && docName) { toast = function () {}; try { addConsult(d.consult, docName); } finally { toast = t0; } }
+    if (d.consult) e.emrConsult = true;
     if (e.lines.length && e.lines.every(function (l) { return l.type === 'Procedure'; })) e.tab = 'Procedure';
+    if (d.consult && e.lines.every(function (l) { return l.type === 'Consult'; })) e.tab = 'Consult';
     viewEntry(); window.scrollTo(0, 0);
     toast('Filled from the EMR: ' + e.lines.length + ' item(s). Check the discount and amount, then Save entry.');
+    if (d.consult && !docName) pickDoctor(d.consult);   /* the EMR name is not in Main's doctors list */
   }
 
   var sugT, sugN = 0;
@@ -683,7 +697,7 @@
     }
     b.disabled = true; b.textContent = 'Saving…';
     var v = { id: e.id, date: e.date, labNo: e.nos.labNo.auto ? '' : e.nos.labNo.v, procNo: e.nos.procNo.auto ? '' : e.nos.procNo.v,
-      consultNo: e.nos.consultNo.auto ? '' : e.nos.consultNo.v, labVisitId: e.labVisitId || '', emrDraft: e.emrDraft || '', addTo: e.addTo ? e.addTo.id : '', separate: !!e.separate, dupOk: !!e.dupOk, patient: e.patient, address: e.address || '', contact: e.contact || '', birthday: e.birthday, age: e.birthday ? ageAt(e.birthday, e.date) : e.age, sex: e.sex, discountType: e.discountType, discountPct: e.pct, remarks: e.remarks, vitals: hasConsult() ? (e.vitals || {}) : {},
+      consultNo: e.nos.consultNo.auto ? '' : e.nos.consultNo.v, labVisitId: e.labVisitId || '', emrDraft: e.emrDraft || '', addTo: e.addTo ? e.addTo.id : '', separate: !!e.separate, dupOk: !!e.dupOk, patient: e.patient, email: e.email || '', address: e.address || '', contact: e.contact || '', birthday: e.birthday, age: e.birthday ? ageAt(e.birthday, e.date) : e.age, sex: e.sex, discountType: e.discountType, discountPct: e.pct, remarks: e.remarks, vitals: hasConsult() ? (e.vitals || {}) : {},
       lines: e.lines.map(function (l) { return { custom: !!l.custom, hhPct: num(l.hhPct), isCost: !!l.isCost, type: l.type, group: l.group, item: l.item, recordedAs: l.recordedAs, price: num(l.price), charged: num(l.charged), inHH: l.inHH !== false,
         sendOut: num(l.sendOut), readersFee: num(l.readersFee), rmtFee: num(l.rmtFee), doctorPF: num(l.doctorPF), pathoFee: num(l.pathoFee), referralFee: num(l.referralFee),
         reader: l.reader, rmt: l.rmt, doctor: l.doctor, pathologist: l.pathologist, referredBy: l.referredBy }; }) };
@@ -830,7 +844,7 @@
       if ($('#mEdit', m)) $('#mEdit', m).onclick = function () {
         m.remove(); E = blank();
         var nos = blankNos(); NOS.forEach(function (n) { if (v[n[0]]) nos[n[0]] = { v: v[n[0]], auto: false, fixed: n[0] === 'labNo' && !!B.registry }; });
-        Object.assign(E, { id: v.id, date: v.date, nos: nos, birthday: v.birthday || '', address: v.address || '', contact: v.contact || '', patient: v.patient, age: v.age, sex: v.sex, discountType: 'Other', vitals: Object.assign({}, v.vitals || {}), remarks: v.remarks.replace(/\s*\[edited by[^\]]*\]/g, '') });
+        Object.assign(E, { id: v.id, date: v.date, nos: nos, birthday: v.birthday || '', address: v.address || '', email: v.email || '', contact: v.contact || '', patient: v.patient, age: v.age, sex: v.sex, discountType: 'Other', vitals: Object.assign({}, v.vitals || {}), remarks: v.remarks.replace(/\s*\[edited by[^\]]*\]/g, '') });
         E.lines = v.items.map(function (i) {
           var p = B.prices.filter(function (x) { return x.name === i.item; })[0];
           return { isCost: i.group === 'Send-out', type: i.type, group: i.group, item: i.item, recordedAs: i.recordedAs, price: i.price, senior: p ? p.senior : r2(i.price * 0.8), inHH: i.inHH,
