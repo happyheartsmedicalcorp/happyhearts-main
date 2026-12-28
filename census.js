@@ -544,6 +544,7 @@
     var d = E.discountType;
     if (d === 'Complimentary') return 0;
     if (d === 'Markup' && E.pct > 0) return Math.round(num(l.price) * (1 + E.pct / 100));
+    if (l.type === 'Histopath' && d !== 'Markup') return l.price;   /* no senior / PWD or other discount on histopath */
     if (d === 'PctOff' && E.pct > 0) return Math.round(num(l.price) * (1 - E.pct / 100));
     if ((d === 'Senior' || d === 'PWD') && !l.noSenior && !l.grouped) return l.senior;
     return l.price;
@@ -563,7 +564,7 @@
     var p = B.prices.filter(function (x) { return x.id === id; })[0]; if (!p) return;
     var l = { type: p.type, group: p.group, item: p.name, price: p.regular, solo: p.regular, groupPrice: p.groupPrice, isPackage: p.group === 'Packages',
       noSenior: p.noSenior, hhPct: p.hhPct, senior: p.senior, inHH: p.inHH, showRmt: p.rmtFee > 0,
-      sendOut: 0, readersFee: p.readersFee, rmtFee: p.rmtFee, doctorPF: p.doctorPF, pathoFee: p.pathoFee, referralFee: 0,
+      sendOut: 0, readersFee: p.readersFee, rmtFee: p.rmtFee, doctorPF: p.doctorPF, pathoFee: p.pathoFee, referralFee: p.referralFee || 0,
       reader: '', rmt: '', doctor: '', pathologist: '', referredBy: '',
       fees: { readersFee: p.readersFee, rmtFee: p.rmtFee, doctorPF: p.doctorPF, srReadersFee: p.srReadersFee, srRmtFee: p.srRmtFee, srDoctorPF: p.srDoctorPF } };
     if (p.group === 'Send-out') { l.isCost = true; l.price = l.solo = 0; l.noSenior = true; l.sendOut = p.sendOut || 100; }
@@ -1029,7 +1030,7 @@
     Other: [['regular', 'Regular price'], ['senior', 'Senior / PWD price'], ['sendOut', 'Send-out cost (send-out item)'], ['doctorPF', 'Doctor PF'], ['hhPct', 'HH % of amount'], ['noSenior', 'No senior discount', 'chk']],
     Consult: [['regular', 'Regular price'], ['senior', 'Senior / PWD price'], ['doctorPF', 'Doctor PF (regular)'], ['srDoctorPF', 'Doctor PF (senior)']],
     Procedure: [['regular', 'Regular price'], ['senior', 'Senior / PWD price'], ['readersFee', 'Reader (regular)'], ['rmtFee', 'RMT (regular)'], ['srReadersFee', 'Reader (senior)'], ['srRmtFee', 'RMT (senior)']],
-    Histopath: [['regular', 'Regular price'], ['senior', 'Senior / PWD price'], ['pathoFee', 'Patho fee']]
+    Histopath: [['regular', 'Regular price'], ['pathoFee', 'Patho fee'], ['referralFee', 'Referral fee']]
   };
   function shares(p) {
     if (!p.inHH) return ['not in HH', 'not in HH'];
@@ -1166,14 +1167,14 @@
     draw();
   }
   function editPrice(id) {
-    var p = id ? B.prices.filter(function (x) { return x.id === id; })[0] : { type: 'Lab', group: '', category: '', name: '', regular: 0, senior: '', sendOut: 0, readersFee: 0, rmtFee: 0, doctorPF: 0, pathoFee: 0, groupPrice: '', hhPct: '', noSenior: false, srReadersFee: null, srRmtFee: null, srDoctorPF: null, inHH: true, aliases: '', active: true };
+    var p = id ? B.prices.filter(function (x) { return x.id === id; })[0] : { type: 'Lab', group: '', category: '', name: '', regular: 0, senior: '', sendOut: 0, readersFee: 0, rmtFee: 0, doctorPF: 0, pathoFee: 0, referralFee: 0, groupPrice: '', hhPct: '', noSenior: false, srReadersFee: null, srRmtFee: null, srDoctorPF: null, inHH: true, aliases: '', active: true };
     var f = function (k, l, dec) { return '<div><label>' + l + '</label><input id="pe_' + k + '" value="' + esc(p[k]) + '"' + (dec ? ' inputmode="decimal"' : '') + '></div>'; };
     var g = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px';
     var m = modal('<h2>' + (id ? 'Edit price' : 'New item') + '</h2>' + f('name', 'Name') +
       '<div style="' + g + '"><div><label>Type</label><select id="pe_type">' + (PL.labOnly ? ['Lab'] : B.types).map(function (t) { return '<option' + (t === p.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select></div>' + f('group', 'Group (e.g. X-ray, Cardio)') + '</div>' +
       f('category', 'Category') + '<div style="' + g + '">' + f('regular', 'Regular price', 1) + f('senior', 'Senior / PWD price', 1) + '</div>' +
       '<p class="hint" style="margin:14px 0 0">Fees taken out of each entry. HappyHearts gets the rest. Leave a senior fee blank if it’s the same as regular.</p>' +
-      '<div style="' + g + '">' + f('sendOut', 'Send-out cost', 1) + f('pathoFee', 'Patho fee', 1) + f('doctorPF', 'Doctor’s PF', 1) + f('srDoctorPF', 'Doctor’s PF (senior)', 1) +
+      '<div style="' + g + '">' + f('sendOut', 'Send-out cost', 1) + f('pathoFee', 'Patho fee', 1) + f('referralFee', 'Referral fee (histopath)', 1) + f('doctorPF', 'Doctor’s PF', 1) + f('srDoctorPF', 'Doctor’s PF (senior)', 1) +
         f('readersFee', 'Reader’s fee', 1) + f('srReadersFee', 'Reader’s fee (senior)', 1) + f('rmtFee', 'RMT fee', 1) + f('srRmtFee', 'RMT fee (senior)', 1) + '</div>' +
       '<div style="' + g + '">' + f('groupPrice', 'Group price (3+ lab tests / package)', 1) + f('hhPct', 'HH % of amount (e.g. 20 for clearances)', 1) + '</div>' +
       f('aliases', 'Other names for search (comma separated)') +
@@ -1185,7 +1186,7 @@
     $('#peOk', m).onclick = function () {
       var it = { id: id, type: $('#pe_type', m).value, inHH: $('#pe_inHH', m).checked, active: $('#pe_active', m).checked, noSenior: $('#pe_noSenior', m).checked,
         groupPrice: $('#pe_groupPrice', m).value, hhPct: $('#pe_hhPct', m).value };
-      ['name', 'group', 'category', 'regular', 'senior', 'sendOut', 'doctorPF', 'readersFee', 'rmtFee', 'pathoFee', 'aliases'].forEach(function (k) { it[k] = $('#pe_' + k, m).value; });
+      ['name', 'group', 'category', 'regular', 'senior', 'sendOut', 'doctorPF', 'readersFee', 'rmtFee', 'pathoFee', 'referralFee', 'aliases'].forEach(function (k) { it[k] = $('#pe_' + k, m).value; });
       ['srDoctorPF', 'srReadersFee', 'srRmtFee'].forEach(function (k) { var v = $('#pe_' + k, m).value.trim(); it[k] = v === '' ? null : v; });
       call('savePrice', { item: it, pin: PL.pin }).then(function (list) { B.prices = list; m.remove(); priceList(); toast('Price list saved'); }).catch(fail);
     };
