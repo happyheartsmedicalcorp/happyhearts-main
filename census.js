@@ -731,9 +731,15 @@
     live.forEach(function (v) { pts[v.date + '|' + v.patient.toLowerCase().replace(/[^a-z]/g, '')] = 1; });
     var h = '<div class="card tot2"><b>Total</b>' + row('Records', live.length + (list.length > live.length ? ' (+' + (list.length - live.length) + ' void)' : '')) + row('Patients', Object.keys(pts).length);
     if (B.perms.money && !B.perms.full) {
-      var seen = live.filter(function (v) { return !v.noMoney; });
-      h += row('Collected (today and the 2 days before)', peso(seen.reduce(function (a, v) { return a + (num(v.Collected) || (num(v.Gross) - num(v.Discount)) || 0); }, 0)), 'tot') +
-        (seen.length < live.length ? '<div class="hint" style="margin:6px 0 0">🔒 ' + (live.length - seen.length) + ' older record(s): amounts for the Admin only.</div>' : '');
+      /* secretary: each day's cash, and the HappyHearts share to surrender to the clinic */
+      var paidOf = function (v) { return num(v.Collected) || (num(v.Gross) - num(v.Discount)) || 0; }, days = {};
+      live.filter(function (v) { return !v.noMoney && !v.old; }).forEach(function (v) { var x = days[v.date] || (days[v.date] = { paid: 0, hh: 0, us: 0, n: 0 }); x.paid += paidOf(v); x.hh += num(v.HHIncome) || 0; x.us += usxrOf(v); x.n++; });
+      var dk = Object.keys(days).sort().reverse(), T = { paid: 0, hh: 0, us: 0 };
+      h += '<table class="t cashd"><thead><tr><th>Day</th><th class="n">Collected</th><th class="n">HappyHearts<br><span style="font-weight:600">to surrender</span></th><th class="n">US / X-ray</th></tr></thead><tbody>' +
+        dk.map(function (d) { var x = days[d]; T.paid += x.paid; T.hh += x.hh; T.us += x.us;
+          return '<tr><td>' + esc(sd(d)) + (d === B.today ? ' <span class="hint">(today)</span>' : '') + '<div class="hint" style="margin:0">' + x.n + ' patient(s)</div></td><td class="n">' + peso(x.paid) + '</td><td class="n"><b>' + peso(x.hh) + '</b></td><td class="n us-c">' + peso(x.us) + '</td></tr>'; }).join('') +
+        '</tbody><tfoot><tr><td><b>Total</b></td><td class="n"><b>' + peso(T.paid) + '</b></td><td class="n"><b>' + peso(T.hh) + '</b></td><td class="n us-c"><b>' + peso(T.us) + '</b></td></tr></tfoot></table>' +
+        '<div class="hint" style="margin:6px 0 0">HappyHearts = the clinic\'s share after doctors\' PF, reader / RMT / patho fees and send-out costs. US / X-ray is separate.</div>';
     } else if (B.perms.money) {
       var sumk = function (k) { return live.reduce(function (a, v) { return a + (num(v[k]) || 0); }, 0); };
       var us = live.reduce(function (a, v) { return a + usxrOf(v); }, 0);
@@ -744,7 +750,7 @@
   }
   /* Patient list: one row per patient — date, patient number, name (tests below), amounts. */
   function vlist(list) {
-    var money = B.perms.money, full = !!B.perms.full, lockC = '<span title="Admin only">🔒</span>';
+    var money = B.perms.money, full = !!(B.perms.full || B.perms.recent), lockC = '<span title="Admin only">🔒</span>';
     return '<div class="card" style="padding:8px 12px"><div class="scroll" style="max-height:none"><table class="t plist"><thead><tr><th>Date</th><th>Patient No.</th><th>Patient / tests done</th>' +
       (money ? '<th class="n">Paid</th>' + (full ? '<th class="n">HappyHearts</th><th class="n us-c">US / X-ray</th>' : '') : '') + '</tr></thead><tbody>' +
       list.map(function (v) {
@@ -763,12 +769,14 @@
   function viewRec() {
     var el = REC_EL && document.body.contains(REC_EL) && !REC_EL.closest('[hidden]') ? REC_EL : $('#v-rec'), t = B.today;
     REC = REC || { from: t, to: t, q: '' };
+    var rf = B.perms.full ? '' : (B.recentFrom || prevDays(t, 2));   /* secretary: today and the 2 days before only */
+    if (rf && REC.from < rf) REC.from = rf; if (rf && REC.to < rf) REC.to = t;
     el.innerHTML = '<div class="cz"><div class="card noprint"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">Patient list</h2><button class="btn ghost" id="rRefresh" style="width:auto;padding:8px 16px">↻ Refresh</button></div><div class="grid2" style="margin-top:10px"><div><label>From</label><input type="date" id="rF" value="' + REC.from + '"></div>' +
       '<div><label>To</label><input type="date" id="rT" value="' + REC.to + '"></div></div>' +
-      '<label>Search patient name or reference no. (H, P or C), all dates</label><input id="rQ" value="' + esc(REC.q) + '" placeholder="e.g. Dela Cruz or H26-115"></div><div id="rList"></div></div>';
+      '<label>Search patient name or reference no. (H, P or C), ' + (rf ? 'last 3 days' : 'all dates') + '</label><input id="rQ" value="' + esc(REC.q) + '" placeholder="e.g. Dela Cruz or H26-115"></div><div id="rList"></div></div>';
     var show = function (l, updating) {
       var el = $('#rList'); if (!el) return;
-      el.innerHTML = (updating ? '<p class="hint" style="margin:0 0 6px">Updating…</p>' : '') + (B.perms.money && !B.perms.full ? recentNote(B.recentFrom || prevDays(B.today, 2), 'amounts') : '') + (l.length ? '<p class="hint" style="margin:0 0 8px">' + l.length + ' record(s)' + (l.length === 300 ? ' (first 300)' : '') + '</p>' + vlist(l) + recTotal(l) : '<div class="card"><p class="hint" style="margin:0">No records.</p></div>');
+      el.innerHTML = (updating ? '<p class="hint" style="margin:0 0 6px">Updating…</p>' : '') + (B.perms.money && !B.perms.full ? recentNote(B.recentFrom || prevDays(B.today, 2), 'records') : '') + (l.length ? '<p class="hint" style="margin:0 0 8px">' + l.length + ' record(s)' + (l.length === 300 ? ' (first 300)' : '') + '</p>' + vlist(l) + recTotal(l) : '<div class="card"><p class="hint" style="margin:0">No records.</p></div>');
       $$('#rList .vc').forEach(function (c) { c.onclick = function () { openVisit(c.getAttribute('data-id')); }; });
     };
     var load = function () {
@@ -778,12 +786,14 @@
       if (RC[k]) show(RC[k], true); else spin($('#rList'));
       listCall(REC).then(function (l) { if (mine === RCn) show(l, false); }).catch(fail);
     };
+    if (rf) { ['#rF', '#rT'].forEach(function (s) { var x = $(s); x.min = rf; x.max = t; }); $('#rF').value = REC.from; $('#rT').value = REC.to; }
+    var clampD = function () { if (!rf) return; ['#rF', '#rT'].forEach(function (s) { var x = $(s); if (x.value && x.value < rf) { x.value = rf; toast('Only today and the 2 days before. Older records: Admin.', true); } }); };
     var tm; $('#rQ').oninput = function () { clearTimeout(tm); tm = setTimeout(load, 350); };
-    $('#rF').onchange = load; $('#rT').onchange = load; $('#rRefresh').onclick = function () { load(); toast('List updated'); }; load();
+    $('#rF').onchange = function () { clampD(); load(); }; $('#rT').onchange = function () { clampD(); load(); }; $('#rRefresh').onclick = function () { load(); toast('List updated'); }; load();
   }
   function openVisit(id) {
     busy(call('getVisit', { id: id })).then(function (v) {
-      var money = B.perms.money && !v.old && !v.noMoney, full = money && !!B.perms.full;
+      var money = B.perms.money && !v.old && !v.noMoney, full = money && !!(B.perms.full || B.perms.recent);
       var rows = v.items.map(function (i) {
         var ex = [];
         if (full) {
