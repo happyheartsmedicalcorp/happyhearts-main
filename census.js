@@ -560,6 +560,14 @@
       pctPF(l);
     });
   }
+  /* histopath: referral ₱500 and HH ₱600 are fixed, the rest is the patho fee. Used when the Price list has no fees for the item. */
+  var HISTO = { referral: 500, hh: 600 };
+  function histoFees(l) {
+    if (l.type !== 'Histopath') return;
+    l.noSenior = true;
+    var pr = num(l.price);
+    if (!num(l.referralFee) && !num(l.pathoFee) && pr > HISTO.referral + HISTO.hh) { l.referralFee = HISTO.referral; l.pathoFee = pr - HISTO.referral - HISTO.hh; }
+  }
   function add(id) {
     var p = B.prices.filter(function (x) { return x.id === id; })[0]; if (!p) return;
     var l = { type: p.type, group: p.group, item: p.name, price: p.regular, solo: p.regular, groupPrice: p.groupPrice, isPackage: p.group === 'Packages',
@@ -568,6 +576,7 @@
       reader: '', rmt: '', doctor: '', pathologist: '', referredBy: '',
       fees: { readersFee: p.readersFee, rmtFee: p.rmtFee, doctorPF: p.doctorPF, srReadersFee: p.srReadersFee, srRmtFee: p.srRmtFee, srDoctorPF: p.srDoctorPF } };
     if (p.group === 'Send-out') { l.isCost = true; l.price = l.solo = 0; l.noSenior = true; l.sendOut = p.sendOut || 100; }
+    histoFees(l);
     l.charged = defCharged(l); applyFees(l); E.lines.push(l); reprice(); lines();
     toast('Added: ' + short(p.name));
   }
@@ -616,7 +625,7 @@
       var n = $('#cN', m).value.trim(); if (!n) return toast('Type a name', true);
       var pr = num($('#cP', m).value);
       var l = { custom: true, type: e.tab, group: 'Added items', item: n, price: pr, solo: pr, groupPrice: 0, senior: r2(pr * 0.8), inHH: true, sendOut: 0, readersFee: 0, rmtFee: 0, doctorPF: 0, pathoFee: 0, referralFee: 0, reader: '', rmt: '', doctor: '', pathologist: '', referredBy: '' };
-      l.charged = defCharged(l); e.lines.push(l); m.remove(); reprice(); lines();
+      histoFees(l); l.charged = defCharged(l); e.lines.push(l); m.remove(); reprice(); lines();
     };
   }
   function lineHH(l) {
