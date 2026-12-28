@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HappyHearts">
 <script src="config.js"></script>
-<script src="census.js?v=20261228-5"></script><!-- change the v= number after each update so browsers load the new file -->
+<script src="census.js?v=20261228-6"></script><!-- change the v= number after each update so browsers load the new file -->
 <meta name="theme-color" content="#0b57c2">
 <style>
 :root{color-scheme:light;--bg:#f2f6fc;--card:#fff;--ink:#0d1626;--mute:#556075;--line:#dbe4f1;--pri:#0b57c2;--pri-ink:#fff;--acc:#0d1626;--ok:#17784e;--warn:#a35a00;--bad:#c8102e;--soft:#e5eefb}
@@ -122,6 +122,15 @@ details.more details.more{margin-top:6px;border-top:1px solid var(--line)}detail
 @media(max-width:700px){.kp3:has(.us){grid-template-columns:1fr 1fr}.kp3 .net.us{grid-column:1/-1;order:-1}}
 .recon .rm{color:#b91c1c}.recon .rp{color:#15803d}.recon .rhh{color:#15803d}.recon .rnet{background:#ecfdf3;border-radius:8px;padding:8px 10px!important;margin-top:4px}.recon .rus{color:#1e40af;margin-top:6px}
 .secnote{background:#fff7e6;border:1px solid #f5d38a;color:#7a4b00;border-radius:12px;padding:10px 12px;margin:0 0 14px;font-size:14px}
+.fixd{margin-left:8px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:7px;border:1px solid #c9d5ea;background:#fff;color:#0b57c2;cursor:pointer;min-height:0;width:auto}
+.att .sl{background:#e2ecff;color:#1f4fb4}.att .el{background:#fff0d6;color:#9a5b00}.att .vl{background:#ece2ff;color:#5b2fb0}.att .ab{background:#fde3e3;color:#b3261e}
+.slb{display:inline-block;font-size:11.5px;font-weight:700;border-radius:7px;padding:2px 7px;background:#e2ecff;color:#1f4fb4;white-space:nowrap}.slb.over{background:#fde3e3;color:#b3261e}
+.rmAdd,.rmEd{border:1px dashed #b9c4d8;background:#fff;color:#1f5fd1;border-radius:8px;font-size:12.5px;padding:4px 9px;font-weight:600;cursor:pointer;width:auto;min-height:0}.rmEd{border-style:solid;margin-left:4px;padding:2px 8px}
+.rmback{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+.rmbox{background:#fff;border-radius:16px;max-width:440px;width:100%;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.25);max-height:92vh;overflow:auto}
+.rmbox h3{margin:0 0 6px}.rmbox .rl{display:block;font-size:13px;font-weight:700;color:#4a5468;margin:12px 0 5px}.rmbox input:not([type=checkbox]){width:100%}
+.rmk{display:flex;flex-wrap:wrap;gap:6px}.rmk button{border:1px solid #cfd8e8;background:#fff;border-radius:9px;padding:7px 10px;font-size:13px;cursor:pointer;width:auto;min-height:0}.rmk button.on{border-color:#1f5fd1;background:#e8f0ff;color:#1f5fd1;font-weight:700}
+.rmbox .ck{display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600;justify-content:flex-start}.rmbox .ck input{width:20px!important;height:20px;min-height:0!important;flex:0 0 auto;margin:0;padding:0}.rmacts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.rmacts .btn{width:auto}
 </style>
 </head>
 <body>
@@ -429,11 +438,40 @@ function renderDash(D){
     $('#bExcuse').textContent=D.excused?'Count late again for this day':'Don’t count late for this day';$('#exmsg').textContent=D.excused?'Late is not counted for this day.':'';
     $('#sPres').textContent=pres;$('#sPresL').textContent='timed in';$('#sLate').textContent=late;$('#sPt').textContent=D.patients;
     $('#dTitle').textContent=D.date===ST.today?'Attendance today':'Attendance · '+fdate(D.date);$('#sPresL').textContent='of '+list.length+' staff';$('#sAbs').textContent=list.filter(x=>!x.in&&!x.oncall).length;
-    $('#dTable').innerHTML=list.length?`<table class="stack att"><thead><tr><th>Staff</th><th class="n">In</th><th class="n">Out</th><th></th></tr></thead><tbody>${list.map(r=>{const lm=(D.excused||r.oncall)?0:lateMin(r.in,r.start||D.start);
-      const st=!r.in?'<span class="pill off">Not in</span>':r.oncall?'<span class="pill ok">On call</span>':lm>0?`<span class="pill late">Late ${lm>=60?Math.floor(lm/60)+'h '+(lm%60)+'m':lm+' min'}</span>`:'<span class="pill ok">On time</span>';
-      return `<tr><td data-l="Staff"><b>${esc(r.name)}</b> <span class="hint">${esc(r.role)}</span></td><td class="n" data-l="In">${esc(tm(r.in))}</td><td class="n" data-l="Out">${esc(tm(r.out))}</td><td data-l="">${st}</td></tr>`}).join('')}</tbody></table>`:'<p class="hint">No staff yet. Add them in the “Staff” sheet.</p>';
+    const RK={'Absent':'ab','Sick leave':'sl','Emergency leave':'el','Vacation leave':'vl','Day off':'off','Forgot time out':'off','Other':'off'};
+    const remCell=r=>r.rem?`<span class="pill ${RK[r.rem.kind]||'off'}">${esc(r.rem.kind)}</span>${r.rem.kind==='Sick leave'?` <span class="slb${r.sl>(D.slMax||3)?' over':''}">${r.sl} of ${D.slMax||3} used</span>`:''}${r.rem.kind==='Emergency leave'&&r.rem.ut?' <span class="hint">counts UT</span>':''}${r.rem.note?` <span class="hint">${esc(r.rem.note)}</span>`:''} <button class="rmEd" data-rn="${esc(r.name)}">Edit</button>`:`<button class="rmAdd" data-rn="${esc(r.name)}">+ Remark</button>`;
+    $('#dTable').innerHTML=list.length?`<table class="stack att"><thead><tr><th>Staff</th><th class="n">In</th><th class="n">Out</th><th></th><th>Remarks</th></tr></thead><tbody>${list.map(r=>{const lm=(D.excused||r.oncall)?0:lateMin(r.in,r.start||D.start);
+      const st=!r.in?(r.rem&&r.rem.kind!=='Other'&&r.rem.kind!=='Forgot time out'?`<span class="pill ${RK[r.rem.kind]||'off'}">${esc(r.rem.kind)}</span>`:'<span class="pill off">Not in</span>'):r.oncall?'<span class="pill ok">On call</span>':lm>0?`<span class="pill late">Late ${lm>=60?Math.floor(lm/60)+'h '+(lm%60)+'m':lm+' min'}</span>`:'<span class="pill ok">On time</span>';
+      const setBy=r.rem&&r.rem.out&&r.out?'<div class="hint" style="margin:0;font-size:11px">set by Admin</div>':'';
+      return `<tr><td data-l="Staff"><b>${esc(r.name)}</b> <span class="hint">${esc(r.role)}</span></td><td class="n" data-l="In">${esc(tm(r.in))}</td><td class="n" data-l="Out">${esc(tm(r.out))}${setBy}</td><td data-l="">${st}</td><td data-l="Remarks">${remCell(r)}</td></tr>`}).join('')}</tbody></table>`:'<p class="hint">No staff yet. Add them in the “Staff” sheet.</p>'
+    document.querySelectorAll('#dTable [data-rn]').forEach(b=>b.onclick=()=>remForm(D,D.list.find(x=>x.name===b.getAttribute('data-rn'))));
     LASTD=D;renderChart();
   }
+}
+/* attendance remark (Admin): absent, leaves, forgot time out */
+function remForm(D,r){
+  if(!r)return;const R=r.rem||{},kinds=D.kinds||['Absent','Sick leave','Emergency leave','Vacation leave','Day off','Forgot time out','Other'];
+  const w=document.createElement('div');w.className='rmback';
+  w.innerHTML=`<div class="rmbox" role="dialog" aria-modal="true"><h3>Remark · ${esc(r.name)} · ${esc(fdate(D.date))}</h3>
+  <label class="rl">What happened?</label><div class="rmk">${kinds.map(k=>`<button type="button" data-k="${esc(k)}" class="${R.kind===k?'on':''}">${esc(k)}</button>`).join('')}</div>
+  <div id="rmOutW"><label class="rl">Time ${esc(r.name)} left <span class="hint">(fills a missing Time Out)</span></label><input type="time" id="rmOut" value="${esc(R.out||'')}"></div>
+  <label class="ck" id="rmUtW"><input type="checkbox" id="rmUt"${R.ut?' checked':''}> Count as undertime</label>
+  <div id="rmSlW" class="hint"></div>
+  <label class="rl">Note</label><input id="rmNote" maxlength="200" value="${esc(R.note||'')}" placeholder="e.g. fever, family emergency">
+  <p class="msg" id="rmMsg"></p>
+  <div class="rmacts"><button class="btn" id="rmSave">Save remark</button>${r.rem?'<button class="btn ghost" id="rmDel">Remove</button>':''}<button class="btn ghost" id="rmX">Cancel</button></div></div>`;
+  document.body.appendChild(w);let kind=R.kind||'';
+  const sync=()=>{w.querySelectorAll('[data-k]').forEach(b=>b.classList.toggle('on',b.getAttribute('data-k')===kind));
+    w.querySelector('#rmOutW').hidden=!(kind==='Emergency leave'||kind==='Forgot time out'||kind==='Other');
+    w.querySelector('#rmUtW').hidden=kind!=='Emergency leave';
+    const used=r.sl-(R.kind==='Sick leave'?1:0)+(kind==='Sick leave'?1:0),mx=D.slMax||3;
+    w.querySelector('#rmSlW').innerHTML=kind==='Sick leave'?(used>mx?`<span style="color:#b3261e;font-weight:700">Sick leave ${used} of ${mx} this year: over the limit.</span>`:`Sick leave ${used} of ${mx} this year.`):'';};
+  w.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{kind=b.getAttribute('data-k');sync()});sync();
+  const close=()=>w.remove();w.querySelector('#rmX').onclick=close;w.onclick=e=>{if(e.target===w)close()};
+  const done=()=>{close();fresh();loadDash();for(const k in MS)delete MS[k];loadSummary()};
+  w.querySelector('#rmSave').onclick=async e=>{const m=w.querySelector('#rmMsg');if(!kind){m.className='msg err';m.textContent='Choose what happened.';return}
+    e.target.disabled=true;try{await run('saveRemark',PIN,D.date,r.name,kind,w.querySelector('#rmOut').value,w.querySelector('#rmUt').checked,w.querySelector('#rmNote').value);done()}catch(err){e.target.disabled=false;m.className='msg err';m.textContent=errMsg(err)}};
+  const del=w.querySelector('#rmDel');if(del)del.onclick=async()=>{try{await run('removeRemark',PIN,D.date,r.name);done()}catch(err){const m=w.querySelector('#rmMsg');m.className='msg err';m.textContent=errMsg(err)}};
 }
 let LASTD=null,chartMode='day';
 function bars(vals,labels,live){
@@ -476,7 +514,7 @@ async function loadSummary(){
 }
 function renderSummary(R){
   const rows=R.rows.slice().sort((a,b)=>b.days-a.days||a.name.localeCompare(b.name));
-  $('#msTable').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Name</th><th class="n">Days</th><th class="n">Late</th><th class="n">OT</th><th class="n">UT</th><th class="n">Total rendered hrs</th></tr></thead><tbody>${rows.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b> <span class="hint">${esc(r.role)}</span></td><td class="n" data-l="Days"><b>${r.days}</b></td><td class="n" data-l="Late">${r.oncall?'—':r.late?r.late+'×':'0'}</td><td class="n" data-l="OT">${r.oncall?'—':r.ot?dur(r.ot):'—'}</td><td class="n" data-l="UT">${r.oncall?'—':r.ut?dur(r.ut):'—'}</td><td class="n" data-l="Rendered hrs"><b>${r.hours.toFixed(1)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="hint">No staff yet.</p>';
+  $('#msTable').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Name</th><th class="n">Days</th><th class="n">Late</th><th class="n">OT</th><th class="n">UT</th><th class="n">SL</th><th class="n">EL</th><th class="n">VL</th><th class="n">Absent</th><th class="n">Sick leave left</th><th class="n">Total rendered hrs</th></tr></thead><tbody>${rows.map(r=>`<tr><td data-l="Name"><b>${esc(r.name)}</b> <span class="hint">${esc(r.role)}</span></td><td class="n" data-l="Days"><b>${r.days}</b></td><td class="n" data-l="Late">${r.oncall?'—':r.late?r.late+'×':'0'}</td><td class="n" data-l="OT">${r.oncall?'—':r.ot?dur(r.ot):'—'}</td><td class="n" data-l="UT">${r.oncall?'—':r.ut?dur(r.ut):'—'}</td><td class="n" data-l="SL">${r.sl||0}</td><td class="n" data-l="EL">${r.el||0}</td><td class="n" data-l="VL">${r.vl||0}</td><td class="n" data-l="Absent">${r.absent||0}</td><td class="n" data-l="Sick leave left"><span class="slb${(r.slLeft??3)<0?' over':''}">${(r.slLeft??3)<0?'over by '+(-(r.slLeft)):(r.slLeft??3)+' of '+(R.slMax||3)}</span></td><td class="n" data-l="Rendered hrs"><b>${r.hours.toFixed(1)}</b></td></tr>`).join('')}</tbody></table>`:'<p class="hint">No staff yet.</p>';
 }
 $('#msum').addEventListener('change',loadSummary);
 $('#bWeek').onclick=()=>{chartMode='week';renderChart()};$('#bMon').onclick=()=>{chartMode='month';renderChart()};
