@@ -1415,20 +1415,24 @@
     SHOWNET = false;   /* each time Summary opens, the income is hidden until tapped */
     custInit();
     call('dash').then(function (d) { DASHD = d; drawDash(); }).catch(function () { el.innerHTML = ''; });
-    boot().then(expPie).catch(function () { });
+    boot().then(function () {   /* Expenses breakdown: Admin only, loads when "Show" is tapped */
+      var bx = document.getElementById('pieBox'); if (!bx) return;
+      bx.hidden = !B.perms.full; if (bx.hidden) return;
+      if (!bx._wired) { bx._wired = true; bx.addEventListener('toggle', function () { if (bx.open) expPie(); }); }
+      if (bx.open) expPie();
+    }).catch(function () { });
   }
   /* ================================================================ EXPENSES BREAKDOWN (Summary, admin): donut + ranked list */
   var PIE = { p: 'month', from: '', to: '', sel: '' };
   var PIE_COL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'], PIE_OTHER = '#9ca3af';
   function expPie() {
-    var el = document.getElementById('czPie'); if (!el || !B || !B.perms.full) { if (el) el.hidden = true; return; }
-    el.hidden = false;
+    var el = document.getElementById('czPie'); if (!el || !B || !B.perms.full) return;
     var t = B.today, dd = new Date(t + 'T00:00:00Z'), mon = new Date(dd.getTime() - ((dd.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
     if (PIE.p === 'day') { PIE.from = t; PIE.to = t; } else if (PIE.p === 'week') { PIE.from = mon; PIE.to = t; } else if (PIE.p === 'month') { PIE.from = t.slice(0, 7) + '-01'; PIE.to = lastDay(t.slice(0, 7)); }
     else { PIE.from = PIE.from || t.slice(0, 7) + '-01'; PIE.to = PIE.to || t; }
     var MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     var title = PIE.p === 'month' ? MN[+t.slice(5, 7) - 1] + ' ' + t.slice(0, 4) : PIE.p === 'day' ? 'Today' : PIE.p === 'week' ? 'This week' : nd(PIE.from) + ' – ' + nd(PIE.to);
-    el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">Expenses breakdown · ' + esc(title) + '</h2>' +
+    el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0;font-size:17px">' + esc(title) + '</h2>' +
       '<div class="pseg" id="pieSeg">' + [['day', 'Today'], ['week', 'This week'], ['month', 'This month'], ['cust', 'Custom']].map(function (o) { return '<button type="button" data-p="' + o[0] + '"' + (PIE.p === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div></div>' +
       (PIE.p === 'cust' ? '<div class="row" style="gap:8px;align-items:end;margin-top:8px"><div style="flex:0 1 170px"><label>From</label><input type="date" id="pieF" value="' + PIE.from + '"></div><div style="flex:0 1 170px"><label>To</label><input type="date" id="pieT" value="' + PIE.to + '"></div><button type="button" class="btn" id="pieGo" style="width:auto;padding:0 18px">Show</button></div>' : '') +
       '<div id="pieBody" style="margin-top:12px"><p class="hint">Loading…</p></div>';
