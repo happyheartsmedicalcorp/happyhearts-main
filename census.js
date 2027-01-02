@@ -100,7 +100,9 @@
     '.cz .grid3{display:grid;grid-template-columns:1.3fr .8fr .8fr;gap:10px}',
     '@media(max-width:520px){.cz .grid3{grid-template-columns:1fr 1fr}.cz .grid3>div:first-child{grid-column:1/-1}}',
     '.cz .stats5{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:18px}',
-    '@media(min-width:720px){.cz .stats5{grid-template-columns:repeat(5,minmax(0,1fr))}.cz .cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.cz .cols2>.card{margin-bottom:0}.cz .cols2{margin-bottom:18px}}',
+    '.pierow{display:grid;grid-template-columns:12px minmax(120px,1.3fr) minmax(60px,2fr) auto 42px;gap:10px}@media(max-width:600px){.pierow{grid-template-columns:12px minmax(0,1fr) 40px auto 32px;gap:6px;font-size:14px}}',
+    '.cz .stats5 .stat{min-width:0;overflow:hidden}.cz .stats5 .stat b{white-space:nowrap;letter-spacing:-.5px}',
+    '@media(min-width:720px){.cz .stats5 .stat b{font-size:clamp(20px,2.1vw,34px)}.cz .stats5{grid-template-columns:repeat(5,minmax(0,1fr))}.cz .cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.cz .cols2>.card{margin-bottom:0}.cz .cols2{margin-bottom:18px}}',
     '@media(min-width:980px){.cz-entry{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}.cz-entry>div>.card:last-child{margin-bottom:0}.cz-right{position:sticky;top:12px}}',
     '.cz label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}',
     '.cz textarea{font:inherit;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);width:100%}',
@@ -1301,73 +1303,108 @@
 
   /* ================================================================ EXPENSES */
   var EX = null;
-  function viewExp() {
-    var el = $('#v-exp'), t = B.today;
-    EX = EX || { from: t.slice(0, 7) + '-01', to: lastDay(t.slice(0, 7)), f: { date: t, category: '', description: '', amount: '', from: 'None', paidBy: '', remarks: '' } };
-    var f = EX.f;
+  function viewExp(quick) {   /* quick: redraw the form only (a choice was tapped), the list is not fetched again */
+    var el = $('#v-exp'), t = B.today, blank = function (d) { return { date: d || t, category: '', description: '', amount: '', from: 'HH', paidBy: '', remarks: '' }; };
+    EX = EX || { from: t.slice(0, 7) + '-01', to: lastDay(t.slice(0, 7)), f: blank(), cats: null };
+    var f = EX.f, cats = EX.cats || [], adm = !!B.perms.full;
+    var isRad = function (c) { return /^(rdt|rad ?tech) fee/i.test(c); };
+    var choices = cats.slice(); if (f.category && !cats.some(function (c) { return c.toLowerCase() === String(f.category).toLowerCase(); })) choices.push(f.category);   /* an old entry's old category, when editing */
     el.innerHTML = '<div class="cz"><div class="cz-entry">' +
       '<div><div class="card"><h2>' + (f.id ? 'Edit expense' : 'Add expense') + '</h2>' +
         '<div class="grid2"><div><label>Date</label><input type="date" id="xDate" value="' + esc(f.date) + '"></div>' +
         '<div><label>Amount (₱)</label><input id="xAmt" inputmode="decimal" value="' + esc(f.amount) + '"></div></div>' +
-        '<label>Category</label><input id="xCat" list="czdl-xcat" value="' + esc(f.category) + '" placeholder="Pick or type a new one"><datalist id="czdl-xcat"></datalist><div class="chips cols" id="xChips"></div>' +
-        '<label>Description</label><input id="xDesc" value="' + esc(f.description) + '" placeholder="e.g. reagents for CBC, Meralco bill">' +
-        '<label>Take this expense from</label><div id="xFrom" style="display:grid;gap:6px">' + [['HH', 'Deduct from HappyHearts income'], ['USXR', 'Deduct from Ultrasound / X-ray income (e.g. RDT fee)'], ['None', 'Out of pocket / c/o (not deducted)']].map(function (o) {
-          return '<label style="display:flex;gap:10px;align-items:center;margin:0;color:var(--ink);font-size:15px;background:' + (f.from === o[0] ? '#fff4f4' : '#fff') + ';border:1px solid ' + (f.from === o[0] ? '#b3261e' : 'var(--line)') + ';border-radius:12px;padding:10px 12px;cursor:pointer">' +
-            '<input type="radio" name="xFrom" value="' + o[0] + '" style="width:20px;min-height:20px"' + (f.from === o[0] ? ' checked' : '') + '><span>' + o[1] + '</span></label>'; }).join('') + '</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end"><label>Category</label>' + (adm ? '<button type="button" class="chip" id="xCats" style="color:#1d4ed8;border-color:#bfdbfe;background:#eff6ff;font-weight:700">⚙ Edit choices</button>' : '') + '</div>' +
+        '<div class="chips cols" id="xChips">' + (cats.length ? choices.map(function (c) { var old = cats.indexOf(c) < 0; return '<button type="button" class="chip' + (c.toLowerCase() === String(f.category).toLowerCase() ? ' on' : '') + '" data-c="' + esc(c) + '">' + esc(c) + (old ? ' <span class="hint" style="margin:0;font-size:11px">(old)</span>' : '') + '</button>'; }).join('') : '<div class="cz-spin"></div>') + '</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end"><label>Description</label>' + (/^others$/i.test(f.category) ? '<span class="hint" style="margin:0;color:#b3261e;font-weight:700">required for Others</span>' : '') + '</div>' +
+        '<input id="xDesc" value="' + esc(f.description) + '" placeholder="' + (/^others$/i.test(f.category) ? 'What was bought or paid, e.g. printer ink' : 'e.g. CBC reagent, Meralco bill, name and cut-off') + '">' +
+        '<label>Taken from</label><div id="xFrom" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">' + [['HH', 'HappyHearts'], ['USXR', 'US / X-ray'], ['None', 'Out of pocket']].map(function (o) {
+          return '<button type="button" class="chip" data-f="' + o[0] + '" style="justify-content:center;text-align:center;' + (f.from === o[0] ? 'border-color:#b3261e;background:#fff4f4;font-weight:700' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>' +
         '<div id="xPaidBox"' + (f.from !== 'None' ? ' hidden' : '') + '><label>Paid by / c/o</label><input id="xPaid" value="' + esc(f.paidBy) + '" placeholder="e.g. Dr. Cruz (out of pocket)"></div>' +
-        '<label>Remarks</label><input id="xRem" value="' + esc(f.remarks) + '" placeholder="optional, e.g. OR / receipt no.">' +
-        '<div class="grid2" style="margin-top:16px"><button type="button" class="btn ghost" id="xClear">' + (f.id ? 'Cancel edit' : 'Clear') + '</button><button type="button" class="btn" id="xSave" style="background:#b3261e">Save expense</button></div>' +
+        '<p class="hint" style="margin:8px 0 0">Pick one of the choices. For anything else, pick <b>Others</b> and type what it was.</p>' +
+        '<div class="grid2" style="margin-top:14px"><button type="button" class="btn ghost" id="xClear">' + (f.id ? 'Cancel edit' : 'Clear') + '</button><button type="button" class="btn" id="xSave" style="background:#b3261e">Save expense</button></div>' +
       '</div></div>' +
       '<div><div class="card"><h2>Expenses list</h2><div class="grid2"><div><label>From</label><input type="date" id="xF" value="' + EX.from + '"></div><div><label>To</label><input type="date" id="xT" value="' + EX.to + '"></div></div><div id="xList" style="margin-top:12px"></div></div></div>' +
     '</div></div>';
-    var keys = { xDate: 'date', xAmt: 'amount', xCat: 'category', xDesc: 'description', xPaid: 'paidBy', xRem: 'remarks' };
+    var keys = { xDate: 'date', xAmt: 'amount', xDesc: 'description', xPaid: 'paidBy' };
     Object.keys(keys).forEach(function (k) { $('#' + k).addEventListener('input', function () { f[keys[k]] = this.value; }); });
-    $$('#xFrom input').forEach(function (r) { r.onchange = function () { f.from = r.value; viewExp(); }; });
-    $('#xClear').onclick = function () { EX.f = { date: t, category: '', description: '', amount: '', from: 'None', paidBy: '', remarks: '' }; viewExp(); };
+    $$('#xChips [data-c]').forEach(function (b) { b.onclick = function () {
+      f.category = b.getAttribute('data-c');
+      if (isRad(f.category) && f.from !== 'USXR') { f.from = 'USXR'; toast(f.category + ': taken from ultrasound / X-ray income'); }
+      viewExp(true); }; });
+    $$('#xFrom [data-f]').forEach(function (b) { b.onclick = function () { f.from = b.getAttribute('data-f'); viewExp(true); }; });
+    $('#xClear').onclick = function () { EX.f = blank(); viewExp(); };
+    if ($('#xCats')) $('#xCats').onclick = function () { catsForm(cats, function (nc) { EX.cats = nc; EX.r = null; if (f.category && !f.id && nc.indexOf(f.category) < 0) f.category = ''; viewExp(); }); };
     $('#xSave').onclick = function () {
       var b = $('#xSave');
       if (!String(f.category).trim()) return toast('Pick a category', true);
+      if (/^others$/i.test(f.category) && !String(f.description).trim()) return toast('Type what it was (required for Others)', true);
       if (!(num(f.amount) > 0)) return toast('Type the amount', true);
       b.disabled = true; b.textContent = 'Saving…';
       (f.id ? askPin('Save changes', 'Editing a saved expense needs your PIN.') : Promise.resolve({ pin: '' })).then(function (ap) {
       if (!ap) { b.disabled = false; b.textContent = 'Save expense'; return; }
       call('saveExp', { item: f, pin: ap.pin }).then(function (r) {
-        toast('Saved expense ' + peso(r.amount) + (r.from === 'HH' ? ' · deducted from HH' : r.from === 'USXR' ? ' · deducted from ultrasound / X-ray' : ' · out of pocket / c/o'));
-        EX.f = { date: f.date, category: '', description: '', amount: '', from: 'None', paidBy: '', remarks: '' }; viewExp();
+        toast('Saved expense ' + peso(r.amount) + (r.from === 'HH' ? ' · from HappyHearts' : r.from === 'USXR' ? ' · from ultrasound / X-ray' : ' · out of pocket / c/o'));
+        EX.f = blank(f.date); viewExp();
       }).catch(function (e) { b.disabled = false; b.textContent = 'Save expense'; fail(e); });
       });
     };
     var load = function () {
       EX.from = $('#xF').value; EX.to = $('#xT').value; spin($('#xList'));
-      call('listExp', { from: EX.from, to: EX.to }).then(function (r) {
-        var S = r.summary, card = function (label, x, sub) {
-          return '<div class="card" style="margin:0;border-color:#f3c7cc"><div class="hint" style="margin:0">' + label + ' · ' + esc(sub) + '</div><div style="font-size:26px;font-weight:700;color:#b3261e">' + peso(x.total) + '</div>' +
-            row('Deducted from HH', peso(x.deducted)) + row('Out of pocket / c/o', peso(x.oop)) + '</div>'; };
-        /* today / week / month expense totals are shown in the Census */
-        $('#czdl-xcat').innerHTML = r.categories.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
-        $('#xChips').innerHTML = r.categories.map(function (c) { return '<button type="button" class="chip' + (c === f.category ? ' on' : '') + '" data-c="' + esc(c) + '">' + esc(c) + '</button>'; }).join('');
-        $$('#xChips .chip').forEach(function (b) { b.onclick = function () {
-          f.category = b.getAttribute('data-c'); $('#xCat').value = f.category; $$('#xChips .chip').forEach(function (x) { x.classList.toggle('on', x === b); });
-          if (/^rdt fee/i.test(f.category) && f.from !== 'USXR') { f.from = 'USXR'; viewExp(); toast('RDT fee: deducted from ultrasound / X-ray income'); } }; });
+      call('listExp', { from: EX.from, to: EX.to }).then(function (r) { EX.r = r; draw(r); }).catch(fail);
+    };
+    var draw = function (r) {
+        if (!EX.cats || EX.cats.join('|') !== r.categories.join('|')) { EX.cats = r.categories; return viewExp(true); }   /* draw the choices once they arrive */
         var live = r.list.filter(function (o) { return o.status !== 'Void'; });
         var sumF = function (fr) { return live.filter(function (o) { return o.from === fr; }).reduce(function (a, o) { return a + o.amount; }, 0); };
         var tot = live.reduce(function (a, o) { return a + o.amount; }, 0), ded = sumF('HH'), usx = sumF('USXR');
+        var tag = function (o) { return o.from === 'HH' ? '<span class="tg t-no">HH</span>' : o.from === 'USXR' ? '<span class="tg t-Procedure">US / X-ray</span>' : '<span class="tg t-Other">out of pocket' + (o.paidBy ? ': ' + esc(o.paidBy) : '') + '</span>'; };
         $('#xList').innerHTML = (r.recentFrom ? recentNote(r.recentFrom, 'expenses') : '') + (r.list.length ? '<div class="scroll"><table class="t"><thead><tr><th>Date</th><th>Details</th><th class="n">Amount</th>' + (B.perms.money ? '<th></th>' : '') + '</tr></thead><tbody>' +
-            r.list.map(function (o, i) { var lab = /reagent|lab suppl/i.test(o.category);   /* lab expenses (the medtechs add them in Census › Lab census): purple */
-              return '<tr class="' + (o.status === 'Void' ? 'void' : '') + '"' + (lab && o.status !== 'Void' ? ' style="background:#faf5ff"' : '') + '><td style="white-space:nowrap">' + esc(nd(o.date)) + '</td><td><b>' + esc(o.category) + '</b>' + (lab ? ' <span class="tg" style="background:#ede9fe;color:#6d28d9;border-color:#ddd6fe">🧪 Lab</span>' : '') + (o.description ? ' · ' + esc(o.description) : '') +
-              ' ' + (o.from === 'HH' ? '<span class="tg t-no">from HH</span>' : o.from === 'USXR' ? '<span class="tg t-Procedure">from US / X-ray</span>' : '<span class="tg t-Other">out of pocket' + (o.paidBy ? ': ' + esc(o.paidBy) : '') + '</span>') +
-              '<div class="hint" style="margin:2px 0 0;font-size:12px">' + esc([o.remarks, 'by ' + o.encodedBy].filter(Boolean).join(' · ')) + '</div></td><td class="n">' + peso(o.amount) + '</td>' +
-              (B.perms.money ? '<td class="n">' + (o.status === 'Void' || o.closed ? (o.closed ? '<span class="hint">closed year</span>' : '') : (B.perms.edit ? '<button class="chip" data-e="' + i + '">Edit</button> ' : '') + '<button class="chip" data-v="' + i + '">Void</button>') + '</td>' : '') + '</tr>'; }).join('') +
+            r.list.map(function (o, i) {
+              var lab = /reagent|lab suppl/i.test(o.category);   /* lab expenses (the medtechs add them in Census › Lab census): purple */
+              return '<tr class="' + (o.status === 'Void' ? 'void' : '') + '"' + (lab && o.status !== 'Void' ? ' style="background:#faf5ff"' : '') + '><td style="white-space:nowrap">' + esc(nd(o.date)) + '</td><td><b>' + esc(o.category) + '</b>' + (o.description ? ' · ' + esc(o.description) : '') +
+              (lab ? ' <span class="tg" style="background:#ede9fe;color:#6d28d9">🧪 Lab</span>' : '') + ' ' + tag(o) +
+              '<div class="hint" style="margin:2px 0 0;font-size:12px">' + esc(['by ' + o.encodedBy, o.remarks].filter(Boolean).join(' · ')) + '</div></td><td class="n">' + peso(o.amount) + '</td>' +
+              (B.perms.money ? '<td class="n" style="white-space:nowrap">' + (o.status === 'Void' || o.closed ? (o.closed ? '<span class="hint">closed year</span>' : '') : (B.perms.edit ? '<button class="chip" data-e="' + i + '">Edit</button> ' : '') + '<button class="chip" data-v="' + i + '">Void</button>') + '</td>' : '') + '</tr>'; }).join('') +
             '</tbody></table></div>' : '<p class="hint">No expenses in this period.</p>') +
-          '<div style="margin-top:10px">' + row('Deducted from HH', peso(ded)) + row('Deducted from ultrasound / X-ray', peso(usx)) + row('Out of pocket / c/o', peso(tot - ded - usx)) + row('Total expenses', peso(tot), 'tot') + '</div>';
+          '<div style="margin-top:10px">' + row('Total · HH ' + peso(ded) + ' · US / X-ray ' + peso(usx) + ' · out of pocket ' + peso(tot - ded - usx), peso(tot), 'tot') + '</div>';
         $$('#xList [data-e]').forEach(function (b) { b.onclick = function () { EX.f = Object.assign({}, r.list[+b.getAttribute('data-e')]); viewExp(); window.scrollTo(0, 0); }; });
         $$('#xList [data-v]').forEach(function (b) { b.onclick = function () {
           var o = r.list[+b.getAttribute('data-v')];
           askPin('Void expense: ' + o.category + ' ' + peso(o.amount), 'It stays in the list as void and is no longer counted.', true).then(function (ap) {
             if (ap) call('voidExp', { id: o.id, reason: ap.reason, pin: ap.pin }).then(function () { toast('Voided'); load(); }).catch(fail); }); }; });
-      }).catch(fail);
     };
-    $('#xF').onchange = load; $('#xT').onchange = load; load();
+    $('#xF').onchange = load; $('#xT').onchange = load;
+    if (quick && EX.r) draw(EX.r); else load();
+  }
+  /* Admin: the fixed expense choices. Rename, reorder, add, remove; "Others" always stays last. Saved with the PIN. */
+  function catsForm(cats, done) {
+    var l = cats.filter(function (c) { return !/^others$/i.test(c); }), EB = 'min-height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;font:inherit;font-size:14px;cursor:pointer;';
+    var d = modal('<h2>Expense choices</h2><p class="hint">Staff pick only from these. Anything else goes to <b>Others</b> with a description. Renaming changes the choice for new expenses; saved expenses keep their name.</p><div id="ecL"></div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px"><input id="ecN" placeholder="New choice" maxlength="40"><button type="button" class="btn ghost" id="ecA" style="width:auto;padding:0 16px;white-space:nowrap">+ Add</button></div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px"><button class="btn ghost" id="ecX">Cancel</button><button class="btn" id="ecS" style="background:#b3261e">Save</button></div>');
+    var draw = function () {
+      $('#ecL', d).innerHTML = l.map(function (c, i) {
+        return '<div style="display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0"><input data-i="' + i + '" value="' + esc(c) + '" maxlength="40" style="flex:1;min-height:38px">' +
+          '<button type="button" style="' + EB + '" data-up="' + i + '"' + (i ? '' : ' disabled') + '>↑</button><button type="button" style="' + EB + '" data-dn="' + i + '"' + (i < l.length - 1 ? '' : ' disabled') + '>↓</button>' +
+          '<button type="button" style="' + EB + 'color:#b91c1c;border-color:#fecaca" data-rm="' + i + '">Remove</button></div>'; }).join('') +
+        '<div style="display:flex;gap:6px;align-items:center;padding:8px 0;color:var(--mute)">🔒 <b style="color:var(--ink)">Others</b><span class="hint" style="margin:0 0 0 auto">always last</span></div>';
+      $$('#ecL [data-i]', d).forEach(function (x) { x.oninput = function () { l[+x.dataset.i] = x.value; }; });
+      $$('#ecL [data-up]', d).forEach(function (x) { x.onclick = function () { var i = +x.dataset.up; l.splice(i - 1, 0, l.splice(i, 1)[0]); draw(); }; });
+      $$('#ecL [data-dn]', d).forEach(function (x) { x.onclick = function () { var i = +x.dataset.dn; l.splice(i + 1, 0, l.splice(i, 1)[0]); draw(); }; });
+      $$('#ecL [data-rm]', d).forEach(function (x) { x.onclick = function () { l.splice(+x.dataset.rm, 1); draw(); }; });
+    };
+    draw();
+    $('#ecA', d).onclick = function () { var v = $('#ecN', d).value.replace(/,/g, ' ').trim(); if (!v) return; if (l.concat(['Others']).some(function (c) { return c.toLowerCase() === v.toLowerCase(); })) return toast('Already in the list', true); l.push(v); $('#ecN', d).value = ''; draw(); };
+    $('#ecX', d).onclick = function () { d.remove(); };
+    $('#ecS', d).onclick = function () {
+      var list = l.map(function (c) { return String(c).replace(/,/g, ' ').trim(); }).filter(Boolean);
+      if (!list.length) return toast('Keep at least one choice', true);
+      d.remove();
+      askPin('Save expense choices', 'Changes the category buttons in Expenses.').then(function (ap) {
+        if (!ap) return;
+        call('saveExpCats', { list: list, pin: ap.pin }).then(function (r) { toast('Expense choices saved'); done(r.categories); }).catch(fail);
+      });
+    };
   }
 
   /* ================================================================ DASHBOARD CARD (admin) */
@@ -1378,6 +1415,75 @@
     SHOWNET = false;   /* each time Summary opens, the income is hidden until tapped */
     custInit();
     call('dash').then(function (d) { DASHD = d; drawDash(); }).catch(function () { el.innerHTML = ''; });
+    boot().then(expPie).catch(function () { });
+  }
+  /* ================================================================ EXPENSES BREAKDOWN (Summary, admin): donut + ranked list */
+  var PIE = { p: 'month', from: '', to: '', sel: '' };
+  var PIE_COL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'], PIE_OTHER = '#9ca3af';
+  function expPie() {
+    var el = document.getElementById('czPie'); if (!el || !B || !B.perms.full) { if (el) el.hidden = true; return; }
+    el.hidden = false;
+    var t = B.today, dd = new Date(t + 'T00:00:00Z'), mon = new Date(dd.getTime() - ((dd.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+    if (PIE.p === 'day') { PIE.from = t; PIE.to = t; } else if (PIE.p === 'week') { PIE.from = mon; PIE.to = t; } else if (PIE.p === 'month') { PIE.from = t.slice(0, 7) + '-01'; PIE.to = lastDay(t.slice(0, 7)); }
+    else { PIE.from = PIE.from || t.slice(0, 7) + '-01'; PIE.to = PIE.to || t; }
+    var MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var title = PIE.p === 'month' ? MN[+t.slice(5, 7) - 1] + ' ' + t.slice(0, 4) : PIE.p === 'day' ? 'Today' : PIE.p === 'week' ? 'This week' : nd(PIE.from) + ' – ' + nd(PIE.to);
+    el.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 style="margin:0">Expenses breakdown · ' + esc(title) + '</h2>' +
+      '<div class="pseg" id="pieSeg">' + [['day', 'Today'], ['week', 'This week'], ['month', 'This month'], ['cust', 'Custom']].map(function (o) { return '<button type="button" data-p="' + o[0] + '"' + (PIE.p === o[0] ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div></div>' +
+      (PIE.p === 'cust' ? '<div class="row" style="gap:8px;align-items:end;margin-top:8px"><div style="flex:0 1 170px"><label>From</label><input type="date" id="pieF" value="' + PIE.from + '"></div><div style="flex:0 1 170px"><label>To</label><input type="date" id="pieT" value="' + PIE.to + '"></div><button type="button" class="btn" id="pieGo" style="width:auto;padding:0 18px">Show</button></div>' : '') +
+      '<div id="pieBody" style="margin-top:12px"><p class="hint">Loading…</p></div>';
+    $$('#pieSeg [data-p]', el).forEach(function (b) { b.onclick = function () { PIE.p = b.dataset.p; PIE.sel = ''; expPie(); }; });
+    if ($('#pieGo', el)) $('#pieGo', el).onclick = function () { PIE.from = $('#pieF', el).value; PIE.to = $('#pieT', el).value; if (!PIE.from || !PIE.to || PIE.from > PIE.to) return toast('Check the dates', true); PIE.sel = ''; expPie(); };
+    var my = PIE.seq = (PIE.seq || 0) + 1;
+    call('listExp', { from: PIE.from, to: PIE.to }).then(function (r) { if (my === PIE.seq) pieDraw(r); }).catch(function (e) { $('#pieBody', el).innerHTML = '<p class="hint">' + esc(e.message || e) + '</p>'; });
+  }
+  function pieDraw(r) {
+    var box = document.getElementById('pieBody'); if (!box) return;
+    var live = r.list.filter(function (o) { return o.status !== 'Void'; });
+    var tot = 0, by = {}, sum = { HH: 0, USXR: 0, None: 0 };
+    live.forEach(function (o) { tot += o.amount; by[o.category] = (by[o.category] || 0) + o.amount; sum[o.from === 'HH' || o.from === 'USXR' ? o.from : 'None'] += o.amount; });
+    var kp = function (v, l) { return '<div class="stat" style="padding:10px 14px"><b style="font-size:22px">' + peso(v) + '</b><span>' + l + '</span></div>'; };
+    var head = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px">' + kp(tot, 'Total expenses') + kp(sum.HH, 'From HappyHearts') + kp(sum.USXR, 'From US / X-ray') + kp(sum.None, 'Out of pocket') + '</div>';
+    if (!live.length) { box.innerHTML = head + '<p class="hint">No expenses in this period.</p>'; return; }
+    /* colour follows the category (its place in the choices list), never its rank */
+    var order = (r.categories || []), used = {}, colOf = {};
+    var cats = Object.keys(by).sort(function (a, b) { return by[b] - by[a]; });
+    var top = cats.length > 6 ? cats.slice(0, 5) : cats, rest = cats.slice(top.length);
+    top.forEach(function (c) { var i = order.indexOf(c); var k = i < 0 ? 0 : i % PIE_COL.length; for (var n = 0; n < PIE_COL.length && used[k]; n++) k = (k + 1) % PIE_COL.length; used[k] = 1; colOf[c] = PIE_COL[k]; });
+    var slices = top.map(function (c) { return { key: c, name: c, v: by[c], col: colOf[c] }; });
+    if (rest.length) slices.push({ key: '__other', name: 'Other (' + rest.slice(0, 3).join(', ') + (rest.length > 3 ? '…' : '') + ')', v: rest.reduce(function (a, c) { return a + by[c]; }, 0), col: PIE_OTHER, cats: rest });
+    var cx = 130, R = 118, r0 = 74, a = -Math.PI / 2, gap = slices.length > 1 ? 0.012 : 0, svg = '';
+    var pt = function (ang, rad) { return (cx + rad * Math.cos(ang)).toFixed(1) + ',' + (cx + rad * Math.sin(ang)).toFixed(1); };
+    slices.forEach(function (sl) {
+      var f = sl.v / tot, a2 = a + f * 2 * Math.PI, s0 = a + gap, e0 = a2 - gap, lg = e0 - s0 > Math.PI ? 1 : 0, pc = Math.round(f * 100);
+      var d = f >= 0.9999 ? 'M' + pt(-Math.PI / 2, R) + ' A' + R + ',' + R + ' 0 1 1 ' + pt(Math.PI * 1.4999, R) + ' L' + pt(Math.PI * 1.4999, r0) + ' A' + r0 + ',' + r0 + ' 0 1 0 ' + pt(-Math.PI / 2, r0) + ' Z'
+        : 'M' + pt(s0, R) + ' A' + R + ',' + R + ' 0 ' + lg + ' 1 ' + pt(e0, R) + ' L' + pt(e0, r0) + ' A' + r0 + ',' + r0 + ' 0 ' + lg + ' 0 ' + pt(s0, r0) + ' Z';
+      svg += '<path d="' + d + '" fill="' + sl.col + '" data-k="' + esc(sl.key) + '" data-tip="' + esc(sl.name + ' · ' + peso(sl.v) + ' · ' + pc + '%') + '" style="cursor:pointer' + (PIE.sel && PIE.sel !== sl.key ? ';opacity:.35' : '') + '"><title>' + esc(sl.name + ' · ' + peso(sl.v) + ' · ' + pc + '%') + '</title></path>';
+      a = a2;
+    });
+    var max = slices.reduce(function (m, x) { return Math.max(m, x.v); }, 0);
+    var list = slices.map(function (sl) {
+      return '<div class="pierow" data-k="' + esc(sl.key) + '" style="align-items:center;padding:9px 8px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px' + (PIE.sel === sl.key ? ';background:#f1f5f9' : '') + '">' +
+        '<span style="width:12px;height:12px;border-radius:3px;background:' + sl.col + '"></span><span>' + esc(sl.name) + '</span>' +
+        '<span style="height:10px;background:#eef2f7;border-radius:99px;overflow:hidden"><i style="display:block;height:100%;width:' + (sl.v / max * 100).toFixed(0) + '%;background:' + sl.col + ';border-radius:99px"></i></span>' +
+        '<b style="text-align:right;font-variant-numeric:tabular-nums">' + peso(sl.v) + '</b><span class="hint" style="margin:0;text-align:right">' + Math.round(sl.v / tot * 100) + '%</span></div>'; }).join('');
+    var det = '';
+    if (PIE.sel) {
+      var sl0 = slices.filter(function (x) { return x.key === PIE.sel; })[0];
+      if (sl0) {
+        var items = live.filter(function (o) { return sl0.cats ? sl0.cats.indexOf(o.category) >= 0 : o.category === sl0.key; }).sort(function (x, y) { return x.date < y.date ? 1 : -1; });
+        det = '<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:10px"><b>' + esc(sl0.cats ? 'Other' : sl0.name) + ' · ' + items.length + ' expense' + (items.length === 1 ? '' : 's') + '</b><div class="scroll"><table class="t"><tbody>' +
+          items.map(function (o) { return '<tr><td style="white-space:nowrap">' + esc(nd(o.date)) + '</td><td>' + (sl0.cats ? '<b>' + esc(o.category) + '</b> · ' : '') + esc(o.description || '') + '</td><td class="n">' + peso(o.amount) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+      }
+    }
+    box.innerHTML = head + '<div style="display:flex;gap:28px;align-items:center;flex-wrap:wrap"><div style="position:relative;width:260px;flex:none;margin:0 auto"><svg width="260" height="260" viewBox="0 0 260 260" role="img" aria-label="Expenses by category">' + svg +
+      '<text x="130" y="126" text-anchor="middle" font-size="24" font-weight="800" fill="currentColor">' + esc(peso(tot)) + '</text><text x="130" y="148" text-anchor="middle" font-size="13" fill="#64748b">total</text></svg><div id="pieTip" hidden style="position:absolute;left:50%;top:-6px;transform:translateX(-50%);background:#1f2937;color:#fff;border-radius:8px;padding:6px 10px;font-size:13px;white-space:nowrap;pointer-events:none"></div></div>' +
+      '<div style="flex:1 1 340px;min-width:0">' + list + '<p class="hint" style="margin:8px 0 0">Tap a slice or a row to see its expenses.' + (rest.length ? ' Smaller categories are grouped as Other.' : '') + '</p></div></div>' + det;
+    var tip = $('#pieTip', box);
+    $$('path[data-k], .pierow', box).forEach(function (n) {
+      n.onclick = function () { var k = n.getAttribute('data-k'); PIE.sel = PIE.sel === k ? '' : k; pieDraw(r); };
+      if (n.tagName.toLowerCase() === 'path') { n.onmouseenter = function () { tip.textContent = n.getAttribute('data-tip'); tip.hidden = false; }; n.onmouseleave = function () { tip.hidden = true; }; }
+    });
   }
   /* Custom period: From / To dates → the same census report (Census) for that range */
   function custInit() {

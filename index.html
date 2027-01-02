@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="HappyHearts">
 <script src="config.js"></script>
-<script src="census.js?v=20270102-2"></script><!-- change the v= number after each update so browsers load the new file -->
+<script src="census.js?v=20270102-5"></script><!-- change the v= number after each update so browsers load the new file -->
 <meta name="theme-color" content="#0b57c2">
 <style>
 :root{color-scheme:light;--bg:#f2f6fc;--card:#fff;--ink:#0d1626;--mute:#556075;--line:#dbe4f1;--pri:#0b57c2;--pri-ink:#fff;--acc:#0d1626;--ok:#17784e;--warn:#a35a00;--bad:#c8102e;--soft:#e5eefb}
@@ -224,6 +224,7 @@ details.more details.more{margin-top:6px;border-top:1px solid var(--line)}detail
       <div class="seg" role="group" aria-label="Chart view"><button type="button" id="bDay" aria-pressed="true">By day</button><button type="button" id="bWeek" aria-pressed="false">By week</button><button type="button" id="bMon" aria-pressed="false">By month</button></div>
       <div class="chart" id="ychart"></div><div class="mlab" id="ylab"></div>
     </div>
+    <div class="card" id="czPie" hidden></div>
     <details class="card more" id="attBox"><summary>Attendance <span>(time in / out, late, remarks)</span></summary>
       <div class="row" style="justify-content:space-between;align-items:end;margin-top:6px"><h2 id="dTitle" style="margin:0;flex:2 1 220px;font-size:16px">Attendance</h2><div style="flex:0 1 190px"><label for="sel">Date</label><input type="date" id="sel"></div><button class="btn ghost" id="bRefresh" style="flex:0 0 auto;width:auto">↻</button></div>
       <div id="dTable" style="margin-top:10px"></div>
