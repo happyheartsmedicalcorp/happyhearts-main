@@ -995,7 +995,7 @@
   function report(c) {
     if (c.old) c.money = false;   /* old records: patient census only, money details hidden */
     var T = c.totals, h = '<h2 style="margin:0 0 12px">' + esc(range(c.from, c.to)) + (c.old ? ' · old records (patients and tests only)' : '') + '</h2>';
-    if (!c.money && !c.old && B.perms.money) h += '<div class="secnote">🔒 Census: patients and tests only. Income is for the Admin.</div>';
+    if (!c.money && !c.old && B.perms.money) h += '<div class="secnote">🔒 Census: patients and tests only.</div>';
     if (!c.old && c.from > c.to) h += '<p class="hint">The census starts on ' + esc(nd(c.start)) + '. Use “Old records” for earlier months.</p>';
     if (c.money) {
       var totalCard = '<div class="card tot2"><div><b>HappyHearts total income</b> · ' + esc(range(c.from, c.to)) + '</div><div class="big">' + peso(T.TotalIncome) + '</div>' +
@@ -1366,7 +1366,7 @@
               '<div class="hint" style="margin:2px 0 0;font-size:12px">' + esc(['by ' + o.encodedBy, o.remarks].filter(Boolean).join(' · ')) + '</div></td><td class="n">' + peso(o.amount) + '</td>' +
               (B.perms.money ? '<td class="n" style="white-space:nowrap">' + (o.status === 'Void' || o.closed ? (o.closed ? '<span class="hint">closed year</span>' : '') : (B.perms.edit ? '<button class="chip" data-e="' + i + '">Edit</button> ' : '') + '<button class="chip" data-v="' + i + '">Void</button>') + '</td>' : '') + '</tr>'; }).join('') +
             '</tbody></table></div>' : '<p class="hint">No expenses in this period.</p>') +
-          '<div style="margin-top:10px">' + row('Total · HH ' + peso(ded) + ' · US / X-ray ' + peso(usx) + ' · out of pocket ' + peso(tot - ded - usx), peso(tot), 'tot') + '</div>';
+          '<div style="margin-top:10px">' + row('From HappyHearts', peso(ded)) + row('From ultrasound / X-ray', peso(usx)) + row('Out of pocket / c/o', peso(tot - ded - usx)) + row('Total expenses', peso(tot), 'tot') + '</div>';
         $$('#xList [data-e]').forEach(function (b) { b.onclick = function () { EX.f = Object.assign({}, r.list[+b.getAttribute('data-e')]); viewExp(); window.scrollTo(0, 0); }; });
         $$('#xList [data-v]').forEach(function (b) { b.onclick = function () {
           var o = r.list[+b.getAttribute('data-v')];
